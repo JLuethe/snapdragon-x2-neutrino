@@ -62,3 +62,17 @@ perf stat -e cycles:u,instructions:u,r17:u -- ./bench-run python measure.py --du
 ```
 
 The baseline saves reference IDs and full logits in `$GHOSTDRAKE_HOME/reference.npz`. Keep this file and converted models outside the repository. Optional profiling requires Linux perf permissions and hardware support. SME requires a suitable Clang and CPU. Only the inference programs sample CPU temperatures. The synthetic tests are short and run without that guard.
+
+## Retrieval and quality diagnostics
+
+At 2,048 tokens the original probe had already asked the question once and immediately continued with filler. Both the [CPU replay](cpu-retrieval-legacy.jsonl) and [Hexagon run](v81-retrieval-2k.jsonl) predicted token 1897 ("At"). Replacing the earlier seven question tokens with filler moved " Paris" from rank 39 to rank 1 in the [CPU FP32 cache control](cpu-retrieval-control.jsonl). The original Hexagon rank was 59. A matched Hexagon control is needed to measure the effect on that backend. New runs of `./htp long` roll back each intermediate question. Use `--legacy` to reproduce the original prompt.
+
+The [INT8 CPU pilot](quality-pilot.jsonl) uses greedy decoding on the first ten cases of each listed test with a 160-token limit. GSM8K scored 2/10 using the last number, and MATH-500 scored 1/10 using exact LaTeX after whitespace and outer dollar-sign normalization. Five GSM8K and four MATH-500 completions reached the limit without an end marker. The two graders have different failure modes, including incidental numbers and equivalent mathematical expressions.
+
+The separate [96-token smoke run](quality-smoke.jsonl) exercised sandboxed HumanEval (0/2), Spanish MGSM (0/2), and a single supported IFEval constraint (0/1 with one skipped). Both code completions reached the limit. The 19-token text probe only checks that the scoring path works. These tiny samples cannot establish benchmark retention or long-context accuracy.
+
+Reproduce the two subsets with `QUALITY_OUTPUT=pilot.jsonl ./evaluate.sh --limit 10 --tokens 160 --suites gsm math` and `QUALITY_OUTPUT=smoke.jsonl ./evaluate.sh --limit 2 --tokens 96 --suites human mgsm ifeval`. The full evaluation only supports 29 of 541 IFEval prompts before context filtering. It accepts single lowercase or no-comma constraints. See [the evaluator](../quality.py) for exact prompts and grading.
+
+## Hexagon v81 simulator
+
+The [window test](v81-window.jsonl) checks FP16, INT8 and INT4 cache reads at positions 1023, 1024, 1039, 1040 and 2047 in both local and global attention. All 30 comparisons passed against a scalar calculation with synthetic keys and values, a nonzero relative bias at lag 1023 and a softmax sink. This covers eviction at the 1,024-token window and wrap of the 1,040-slot ring. The [paired HVX test](v81-pair.jsonl) matched 128 integer products across two row widths. Run `npu/sim.sh window` and `npu/sim.sh pair` with the Hexagon SDK. Device throughput and model retrieval require separate measurements.

@@ -1,16 +1,46 @@
 import itertools
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 from install_model import select, verify
+from npu.progress import quality_counts
 from npu.retrieval import checkpoints, next_cut
 from power_sample import sample
 from quality import grade
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_quality_counts(self):
+        root = Path(__file__).parent / "results"
+        rows = []
+        for name in ("quality-smoke", "quality-pilot"):
+            rows.extend(
+                map(json.loads, (root / f"{name}.jsonl").read_text().splitlines())
+            )
+        summary = quality_counts(rows)
+        self.assertEqual(
+            summary["gsm"]["160"], {"cases": 10, "correct": 2, "without_eos": 5}
+        )
+        self.assertEqual(
+            summary["math"]["160"], {"cases": 10, "correct": 1, "without_eos": 4}
+        )
+        self.assertEqual(summary["human"]["96"]["without_eos"], 2)
+        self.assertEqual(
+            quality_counts(rows + [dict(rows[1], budget=160)])["human"]["160"]["cases"],
+            1,
+        )
+
+    def test_window_results(self):
+        path = Path(__file__).parent / "results" / "v81-window.jsonl"
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        self.assertCountEqual(
+            [(r["bits"], r["global"], r["checks"]) for r in rows],
+            list(itertools.product((16, 8, 4), (0, 1), (5,))),
+        )
+
     def test_pick(self):
         self.assertEqual(select(True, 48 << 30, 50 << 30), "htp")
         self.assertEqual(select(False, 48 << 30, 50 << 30), "int8")

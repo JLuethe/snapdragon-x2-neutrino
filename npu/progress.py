@@ -46,6 +46,21 @@ def rank_depths(rows):
     return sorted(ranking, key=lambda r: -r["decode_tps"])
 
 
+def quality_counts(records):
+    """Keep completion budgets separate, including while a suite is running."""
+    counts = {}
+    for row in records:
+        if "case" not in row:
+            continue
+        group = counts.setdefault(row["suite"], {}).setdefault(
+            str(row["budget"]), {"cases": 0, "correct": 0, "without_eos": 0}
+        )
+        group["cases"] += 1
+        group["correct"] += int(row["correct"])
+        group["without_eos"] += int(not row["eos"])
+    return counts
+
+
 def progress(folder):
     rows = load(folder / "long.jsonl")
     steps = [r for r in rows if "tokens" in r]
@@ -143,6 +158,7 @@ def progress(folder):
         if records:
             result["quality"][name] = {
                 "cases": sum("case" in r for r in records),
+                "by_suite_and_budget": quality_counts(records),
                 "completed_suites": [r for r in records if "evaluated" in r],
                 "last": records[-1],
             }

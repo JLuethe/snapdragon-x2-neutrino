@@ -7,4 +7,4 @@ run_eval(){
   uclampset -m 0 -M 340 taskset -c 6-11 "$root/venv/bin/python" -u "$@"
 }
 run_eval check_context.py >"$root/reference-context.jsonl"
-run_eval quality.py "$@" >"$root/quality.jsonl"
+run_eval quality.py "$@" >"${QUALITY_OUTPUT:-$root/quality.jsonl}"

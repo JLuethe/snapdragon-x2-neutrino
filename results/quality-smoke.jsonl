@@ -1,0 +1,9 @@
+{"suite": "text_probe", "tokens": 19, "perplexity": 30.929331257962726}
+{"suite": "human", "case": 0, "budget": 96, "correct": false, "tokens": 96, "eos": false}
+{"suite": "human", "case": 1, "budget": 96, "correct": false, "tokens": 96, "eos": false}
+{"suite": "human", "evaluated": 2, "skipped": 0, "correct": 0, "score": 0.0}
+{"suite": "mgsm", "case": 0, "budget": 96, "correct": false, "tokens": 96, "eos": false}
+{"suite": "mgsm", "case": 1, "budget": 96, "correct": false, "tokens": 7, "eos": true}
+{"suite": "mgsm", "evaluated": 2, "skipped": 0, "correct": 0, "score": 0.0}
+{"suite": "ifeval", "case": 1, "budget": 96, "correct": false, "tokens": 96, "eos": false}
+{"suite": "ifeval", "evaluated": 1, "skipped": 1, "correct": 0, "score": 0.0}

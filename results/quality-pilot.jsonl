@@ -10,3 +10,14 @@
 {"suite": "gsm", "case": 8, "budget": 160, "correct": false, "tokens": 160, "eos": false}
 {"suite": "gsm", "case": 9, "budget": 160, "correct": false, "tokens": 160, "eos": false}
 {"suite": "gsm", "evaluated": 10, "skipped": 0, "correct": 2, "score": 0.2}
+{"suite": "math", "case": 0, "budget": 160, "correct": false, "tokens": 14, "eos": true}
+{"suite": "math", "case": 1, "budget": 160, "correct": false, "tokens": 28, "eos": true}
+{"suite": "math", "case": 2, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "math", "case": 3, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "math", "case": 4, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "math", "case": 5, "budget": 160, "correct": false, "tokens": 6, "eos": true}
+{"suite": "math", "case": 6, "budget": 160, "correct": true, "tokens": 4, "eos": true}
+{"suite": "math", "case": 7, "budget": 160, "correct": false, "tokens": 3, "eos": true}
+{"suite": "math", "case": 8, "budget": 160, "correct": false, "tokens": 10, "eos": true}
+{"suite": "math", "case": 9, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "math", "evaluated": 10, "skipped": 0, "correct": 1, "score": 0.1}
