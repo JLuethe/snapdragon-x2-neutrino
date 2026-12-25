@@ -731,17 +731,18 @@ svg.focus g[data-section]{cursor:zoom-out;filter:none}.right{margin-left:auto}a.
 </g>
 <g id="snapdragon">
 <rect x="825" y="798" width="1047" height="212" rx="13" fill="url(#band)" stroke="#205056" opacity="1"/>
-<text x="851" y="828" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="start" letter-spacing="1.5" fill="#bc97ff">07   /   GHOSTDRAKE</text>
-<text x="850" y="864" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="30" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Neutrino-2 on Snapdragon</text>
-<text x="851" y="895" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">We built our own decoder for the packed weights and two native inference paths.</text>
-<text x="851" y="939" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#58e6ff">Oryon CPU</text>
-<text x="1031" y="939" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">C++ uses Arm Neon for expert projections.</text>
-<path d="M1550 933h30l20 -34h20" stroke="#58e6ff" stroke-width="1.8" fill="none" />
-<circle cx="1550" cy="933" r="3" fill="#58e6ff"/>
-<text x="851" y="982" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#5ff4c2">Hexagon v81 NPU</text>
-<text x="1031" y="982" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">FastRPC calls the NPU. HVX and HMX run the kernels.</text>
-<path d="M1550 976h30l20 -28h20" stroke="#5ff4c2" stroke-width="1.8" fill="none" />
-<circle cx="1550" cy="976" r="3" fill="#5ff4c2"/>
+<text x="851" y="825" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="start" letter-spacing="1.5" fill="#bc97ff">07   /   GHOSTDRAKE ON THE ASUS ZENBOOK A16</text>
+<text x="850" y="859" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="30" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Neutrino-2 on Snapdragon</text>
+<text x="851" y="888" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">We decoded Fermion’s packed weights and reorganized them for each processor.</text>
+<text x="851" y="923" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#58e6ff">Oryon CPU</text>
+<text x="1031" y="923" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">We wrote a C++ engine that runs experts with Arm Neon.</text>
+<path d="M1550 917h30l20 -18h20" stroke="#58e6ff" stroke-width="1.8" fill="none" />
+<circle cx="1550" cy="917" r="3" fill="#58e6ff"/>
+<text x="851" y="956" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#5ff4c2">Hexagon v81 NPU</text>
+<text x="1031" y="956" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">We tiled weights for HMX and ran kernels via FastRPC.</text>
+<path d="M1550 950h30l20 -2h20" stroke="#5ff4c2" stroke-width="1.8" fill="none" />
+<circle cx="1550" cy="950" r="3" fill="#5ff4c2"/>
+<text x="851" y="989" font-family="Liberation Sans, Arial, sans-serif" font-weight="600" font-size="17" text-anchor="start" letter-spacing="0" fill="#5ff4c2">Given “The capital of France is”, both paths matched all seven reference tokens.</text>
 <g transform="translate(1724 910)">
 <path d="M-78 -70 L-78 -79" stroke="#45948f" stroke-width="4" fill="none" />
 <path d="M-93 -60 L-103 -60" stroke="#58e6ff" stroke-width="3" fill="none" />

@@ -133,17 +133,18 @@ tag(51,989,'ACCEPT THE MATCHING PREFIX',g,13);tag(428,989,'ROLL BACK AND REPLACE
 end()
 start('snapdragon')
 rect(825,798,1047,212,'url(#band)','#205056',13)
-tag(851,828,'07   /   GHOSTDRAKE',v)
-text(850,864,'Neutrino-2 on Snapdragon',30,w,700)
-text(851,895,'We built our own decoder for the packed weights and two native inference paths.',18,w)
+tag(851,825,'07   /   GHOSTDRAKE ON THE ASUS ZENBOOK A16',v)
+text(850,859,'Neutrino-2 on Snapdragon',30,w,700)
+text(851,888,'We decoded Fermion’s packed weights and reorganized them for each processor.',18,w)
 for(let [i,label,details,col] of [
- [0,'Oryon CPU','C++ uses Arm Neon for expert projections.',c],
- [1,'Hexagon v81 NPU','FastRPC calls the NPU. HVX and HMX run the kernels.',g]]){
- const y=939+i*43
+ [0,'Oryon CPU','We wrote a C++ engine that runs experts with Arm Neon.',c],
+ [1,'Hexagon v81 NPU','We tiled weights for HMX and ran kernels via FastRPC.',g]]){
+ const y=923+i*33
  text(851,y,label,19,col,700)
  text(1031,y,details,18,d)
- path('M1550 '+(y-6)+'h30l20 '+(i?-28:-34)+'h20',col,1.8)
+ path('M1550 '+(y-6)+'h30l20 '+(i?-2:-18)+'h20',col,1.8)
  dot(1550,y-6,3,col)}
+text(851,989,'Given “The capital of France is”, both paths matched all seven reference tokens.',17,g,600)
 put('<g transform="translate(1724 910)">')
 for(let i=-6;i<=6;i++){
  for(let side of [-1,1]){
