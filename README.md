@@ -4,7 +4,7 @@
 
 Powered by Neutrino, Fermion Research
 
-The Hugging Face model card is available at [Jpluethe/Neutrino-2-X2](https://huggingface.co/Jpluethe/Neutrino-2-X2). Download the original weights from Fermion Research and convert them locally.
+Download [converted Ghostdrake weights and checksums](https://huggingface.co/Jpluethe/Neutrino-2-X2) or convert the original weights locally. For Hexagon v81, start with `neutrino-x2-htp.x2`. Each image includes the EAGLE-3 draft.
 
 [![Neutrino-2-X2 architecture, expert routing, attention cache and Snapdragon port](docs/architecture/preview.png)](docs/architecture/Neutrino-2-X2.png)
 
@@ -32,7 +32,7 @@ Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of 
 | [Greedy generation](results/v81-profile.jsonl) | 0.406 → 0.443 tokens/s | Staged versus resident weights, three generated tokens |
 | [EAGLE-3 generation](results/v81-draft-int8.jsonl) | 0.531 tokens/s | Five generated tokens, two proposals accepted in one round |
 | [Sustained prompt processing](results/v81-30min.json) | 0.821 tokens/s | 1,483 input tokens in 30 min 6 s, sampled peak 62.4°C |
-| [Retrieval at 1,024 tokens](results/v81-retrieval-1k.jsonl) | “Paris” ranked first | One access-word prompt with balanced INT8 KV |
+| [Access-word retrieval](results/v81-retrieval-2k.jsonl) | “Paris” ranked first at 1,024 tokens and 59th at 2,048 | One cumulative sequence with balanced INT8 KV |
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 

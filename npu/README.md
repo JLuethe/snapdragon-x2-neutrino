@@ -43,7 +43,7 @@ On the five-token France prompt, ordinary decoding produced 0.336 tokens/s after
 python npu/report_htp.py
 ```
 
-The probe additionally requires the expanded INT8 file from `python convert.py int8`. The last two commands need the Mac draft embedded in the image and `reference.npz` from [baseline.py](../baseline.py). Keep that reference and all conversions private. These tests cover short prompts. They do not establish general model quality, long-context accuracy, power efficiency or sustained performance.
+The probe additionally requires the expanded INT8 file from `python convert.py int8`. The last two commands need the Mac draft embedded in the image and `reference.npz` from [baseline.py](../baseline.py). Keep the local reference file outside the source checkout. [Published images](https://huggingface.co/Jpluethe/Neutrino-2-X2) carry the Fermion Community License. These tests cover short prompts. They do not establish general model quality, long-context accuracy, power efficiency or sustained performance.
 
 ## Transport and computation
 

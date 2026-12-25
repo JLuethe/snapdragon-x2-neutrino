@@ -137,8 +137,8 @@
 | Task | State | Evidence or remaining work |
 |---|---|---|
 | 277 | Done | Expected token ranked first at 1,024 tokens. See [device trace](../results/v81-retrieval-1k.jsonl). |
-| 278 | Running | Cumulative 2,048-token probe. |
-| 279 | Queued | Cumulative 4,096-token probe. |
+| 278 | Trial | [2,048-token retrieval miss](../results/v81-retrieval-2k.jsonl). The expected token ranked 59th. Cause unknown. |
+| 279 | Running | Cumulative 4,096-token probe. |
 | 280 | Queued | Cumulative 8,192-token probe. |
 | 281 | Trial | 4,096-token pages for eight global histories. |
 | 282 | Trial | Grow on demand via operation 20. No remapping of earlier pages. |
