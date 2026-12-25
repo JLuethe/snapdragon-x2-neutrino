@@ -135,6 +135,17 @@ The optional `--payloads` pass reads each packed Mac expert, restores server row
 
 The observed Mac layout uses tiles of 32 rows by 64 logical weights. Each lane stores twice the rate in bytes. Rates 4 and 8 store a single 8- or 16-byte plane respectively. Rates 5, 6 and 7 store an 8-byte plane followed by 2, 4 or 4+2 bytes in separate planes. Reverse the byte order within each four-byte word and the final two-byte word where present. The implementation in [layout.py](layout.py) uses one expert at a time and writes no weights to disk.
 
+## Acknowledgments
+
+Thank you to everyone whose work made this port possible.
+
+- [Thinking Machines Lab](https://huggingface.co/thinkingmachines/Inkling-2-Mini) for Inkling-2-Mini and its looped mixture-of-experts architecture.
+- Manan Gupta and [Fermion Research](https://www.fermionresearch.com/research/neutrino-2/) for Neutrino-2, their compression research and the release of the [model weights](https://huggingface.co/FermionResearch/Neutrino-2) and [EAGLE-3 draft](https://huggingface.co/FermionResearch/Neutrino-2-Draft).
+- The [llama.cpp community](https://github.com/ggml-org/llama.cpp/blob/master/src/models/inkling2-loop.cpp) for the open-source Inkling loop implementation we consulted while building Ghostdrake.
+- [Bartowski](https://huggingface.co/bartowski/Inkling-2-Mini-GGUF) for the GGUF conversions we used to check weight alignment.
+- Qualcomm for the Snapdragon X2 platform and Hexagon development tools.
+- The ARM64 Linux community for the kernel, drivers and tooling that made these experiments possible.
+
 ## License
 
 The original code in this repository is [MIT licensed](LICENSE). Weights, tokenizers and other Fermion materials are distributed separately under [Fermion's terms](https://huggingface.co/FermionResearch/Neutrino-2/blob/main/LICENSE.md).
