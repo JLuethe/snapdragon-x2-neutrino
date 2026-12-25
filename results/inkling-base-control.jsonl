@@ -1,0 +1,12 @@
+{"case": 0, "category": "capital", "same_text": true, "base_tokens": [152717], "cpu_token": 152717}
+{"case": 10, "category": "math", "same_text": true, "base_tokens": [220], "cpu_token": 220}
+{"case": 20, "category": "code", "same_text": false, "base_tokens": [149862], "cpu_token": 150583}
+{"case": 30, "category": "translation", "same_text": true, "base_tokens": [196984], "cpu_token": 196984}
+{"case": 35, "category": "translation", "same_text": false, "base_tokens": [220], "cpu_token": 196984}
+{"case": 40, "category": "symbol", "same_text": true, "base_tokens": [151096], "cpu_token": 151096}
+{"case": 50, "category": "color", "same_text": false, "base_tokens": [152091], "cpu_token": 25}
+{"case": 53, "category": "color", "same_text": false, "base_tokens": [155423], "cpu_token": 220}
+{"case": 60, "category": "sequence", "same_text": true, "base_tokens": [220], "cpu_token": 220}
+{"case": 70, "category": "unit", "same_text": false, "base_tokens": [25], "cpu_token": 151432}
+{"case": 80, "category": "language", "same_text": true, "base_tokens": [151015], "cpu_token": 151015}
+{"case": 90, "category": "syntax", "same_text": false, "base_tokens": [150645], "cpu_token": 10275}

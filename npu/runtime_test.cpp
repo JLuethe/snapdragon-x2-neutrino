@@ -5,7 +5,7 @@
 static uint8_t arena[2 * M];
 static int *control = (int *)arena;
 static std::vector<int> output;
-static int restores, rejections, promotions;
+static int restores, rejections, promotions, fusions;
 static bool reject, abort_run;
 static int stream(int value) {
   if (value >= 0)
@@ -15,6 +15,9 @@ static int stream(int value) {
 extern "C" int run_htp(uint32_t op, uint32_t, uint32_t *us) {
   *us = 1;
   switch (op) {
+  case 9:
+    fusions++;
+    break;
   case 7:
     control[3] = control[1] + 1;
     break;
@@ -63,10 +66,14 @@ int main() {
   generate(2, 6);
   assert(stats[0] == 3 && restores == 1 && rejections > 0);
   prompt[1] = 9;
+  fusions = 0;
   generate(0, 1);
   assert(stats[0] == 0);
   generate(0, 1);
   assert(stats[0] == 5 && stats[6] == 0);
+  assert(fusions == 0);
+  generate(2, 4);
+  assert(stats[0] == 0 && fusions > 0);
   abort_run = true;
   assert(generate_runtime(native, prompt, 5, 2, 1, 17, 0, stats) == -1);
   abort_run = false;

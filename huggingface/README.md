@@ -59,6 +59,8 @@ We converted Fermion Research's Neutrino-2 and its speculative head into aligned
 
 The [72-case Hexagon sweep](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-depths.jsonl) reproduced baseline tokens across four prompts and 18 decoding settings each. Pooled generation excluding first-token latency measured 0.468 tokens/s for ordinary decoding and 0.451 for adaptive EAGLE-3. Ordinary decoding remains the default. [All 72 cache kernel checks](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-kv-72.jsonl) passed through 8,192 positions. The corrected long-text retrieval run is pending.
 
+On [five traced prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/corrected-x2.md), Hexagon and CPU selected the same eight experts on 1,367 of 1,536 token visits. Hidden states still diverge. A separate INT8 HMX matrix test matched all 12,288 reference values. Full-model INT8 HMX inference remains experimental work.
+
 ### Historical measurements before the correction
 
 Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of shared memory running ARM64 Linux.

@@ -33,3 +33,31 @@ def select_flags(rows, identity):
         candidates,
         key=lambda i: 1 / rows[i]["decode_tps"] + 1 / rows[-1 - i]["decode_tps"],
     )
+
+
+def select_strategy(rows):
+    """Choose the fastest verified setting across the same four prompts."""
+    if __package__:
+        from .progress import CATEGORIES, DEPTHS, rank_depths
+    else:
+        from progress import CATEGORIES, DEPTHS, rank_depths
+
+    expected = {(c, d) for c in CATEGORIES for d in DEPTHS}
+    if (
+        len(rows) != len(expected)
+        or {(r["category"], r["depth"]) for r in rows} != expected
+    ):
+        raise ValueError("expected one complete depth sweep")
+    lengths = {r["category"]: r["tokens"] for r in rows if r["depth"] == 0}
+    if any(
+        not isfinite(r["seconds"])
+        or not 0 <= r["ttft"] < r["seconds"]
+        or r["tokens"] != lengths[r["category"]]
+        or r["tokens"] < 2
+        for r in rows
+    ):
+        raise ValueError("invalid or unequal workloads")
+    if any(r["match"] is not True for r in rows if r["depth"] == 0):
+        raise ValueError("unverified baseline")
+    pick = rank_depths(rows)[0]["depth"]
+    return (16, True) if pick == -1 else (pick, False)

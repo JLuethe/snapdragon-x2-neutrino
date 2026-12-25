@@ -122,7 +122,14 @@ extern "C" AEEResult ghosthtp_attach(remote_handle64 h, int32 fd, uint32 bytes,
   return 0;
 }
 #include "metrics.hpp"
+#ifdef GHOST_INT8_TEST
+#include "hmx_i8.hpp"
+#endif
 static int compute(Context *c, unsigned op, unsigned bytes) {
+#ifdef GHOST_INT8_TEST
+  if (op == 30)
+    return int8_tile(c, bytes);
+#endif
   if (op == 26)
     return concurrency(c);
   if (op == 15)

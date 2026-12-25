@@ -10,6 +10,7 @@ from image import root
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 from native_v81 import Native
 from run import HTP, Ghost, Layout
+from selection import build_id, select_flags, select_strategy
 
 MODEL = "Jpluethe/Neutrino-2-X2"
 
@@ -195,7 +196,27 @@ def main():
     ap.add_argument("--draft-int8", action="store_true")
     ap.add_argument("--cache-system", action="store_true")
     ap.add_argument("--tree", action="store_true")
+    ap.add_argument(
+        "--strategy-results",
+        help="Select ordinary or draft decoding from a complete depths.jsonl",
+    )
+    ap.add_argument(
+        "--tuning-results", help="Select a validated HVX kernel from wide.jsonl"
+    )
     a = ap.parse_args()
+    flags = 0
+    try:
+        if a.strategy_results:
+            if a.tree or a.adaptive or a.draft:
+                ap.error("--strategy-results conflicts with manual draft settings")
+            with open(a.strategy_results) as stream:
+                a.draft, a.adaptive = select_strategy(list(map(json.loads, stream)))
+            a.draft_int8 = bool(a.draft)
+        if a.tuning_results:
+            with open(a.tuning_results) as stream:
+                flags = select_flags(list(map(json.loads, stream)), build_id())
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        ap.error(str(exc))
     if a.tree and a.draft != 1:
         ap.error("--tree requires --draft 1")
     layout = Layout(a.context, a.kv, bool(a.draft), a.draft_int8)
@@ -212,6 +233,13 @@ def main():
     ):
         if a.draft and not eng.model.file.draft:
             raise ValueError("missing draft image")
+        if flags:
+            eng.model.ctl[1] = flags
+            eng.model.call(28, 0)
+        print(
+            f"HVX setting {flags}, draft depth {a.draft}, adaptive {a.adaptive}",
+            flush=True,
+        )
         srv.engine = eng
         srv.cache_system = a.cache_system
         srv.tree = a.tree

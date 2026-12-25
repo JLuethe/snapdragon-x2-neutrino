@@ -168,13 +168,47 @@ def device(folder, cases):
                 g.state_probe = g.route_probe = None
                 g.forward(ids, 0)
                 np.testing.assert_array_equal(g.head(len(ids) - 1)[1], traced)
+                # Keep tensors private. Compare with the corrected native CPU
+                # in another process to avoid interference with device timing.
+                tmp = folder / f"device-{case}.tmp.npz"
+                np.savez(
+                    tmp,
+                    ids=ids,
+                    states=np.stack(states, axis=1),
+                    routes=np.stack(routes, axis=1),
+                    logits=traced,
+                )
+                tmp.replace(folder / f"device-{case}.npz")
+
+
+def paired(folder, cases):
+    guard = PacedGuard()
+    for case in cases:
+        with (
+            np.load(folder / f"device-{case}.npz") as device_row,
+            np.load(folder / f"{case}.npz") as ref,
+        ):
+            np.testing.assert_array_equal(device_row["ids"], ref["ids"])
+            for quantized in (False, True):
+                guard.check()
+                states, routes = cpu(ref["ids"], quantized)
+                compare_states(
+                    case,
+                    "htp_vs_sdot" if quantized else "htp_vs_cpu",
+                    states,
+                    routes,
+                    device_row["states"],
+                    device_row["routes"],
+                )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["capture", "device"])
+    parser.add_argument("mode", choices=["capture", "device", "paired"])
     parser.add_argument("cases", type=int, nargs="+", choices=range(100))
     args = parser.parse_args()
     folder = root / "visit-v1"
     folder.mkdir(exist_ok=True, mode=0o700)
-    (reference if args.mode == "capture" else device)(folder, args.cases)
+    {"capture": reference, "device": device, "paired": paired}[args.mode](
+        folder, args.cases
+    )

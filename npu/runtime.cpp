@@ -152,15 +152,18 @@ struct Host {
       throw -13;
     if (prefix < 0 || prefix >= count || prefix > 1024)
       throw -11;
-    if (!reusable || int(history.size()) > count ||
+    // Target-only calls skip draft fusion. A later speculative request
+    // must regenerate missing taps before proposing its first token.
+    if (!reusable || (depth && draft_pos != pos) || int(history.size()) > count ||
         !std::equal(history.begin(), history.end(), ids)) {
-      if (reusable && saved && prefix == saved &&
+      if (reusable && saved && (!depth || draft_pos >= saved) && prefix == saved &&
           int(history.size()) >= saved &&
           std::equal(history.begin(), history.begin() + saved, ids)) {
         memcpy(base + M, checkpoint.data(), checkpoint.size());
         ctl[1] = saved;
         call(22, checkpoint.size());
-        pos = draft_pos = saved;
+        pos = saved;
+        draft_pos = std::min(draft_pos, saved);
       } else {
         saved = pos = draft_pos = 0;
       }
@@ -171,7 +174,7 @@ struct Host {
     while (pos < count) {
       int n = std::min(batch, (pos < prefix ? prefix : count) - pos);
       forward(ids + pos, n);
-      if (draft)
+      if (depth)
         append();
       if (pos == prefix) {
         ctl[1] = prefix;
@@ -239,7 +242,8 @@ struct Host {
         ctl[1] = pos;
         call(13);
       }
-      if (draft)
+      // Fusion only affects future proposals, never the verified target.
+      if (cap && produced + 1 < maxout && next != 200006 && next != 200010)
         append();
       double per = since(round) / kept;
       if (n == 0)

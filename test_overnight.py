@@ -171,3 +171,41 @@ class OvernightTests(unittest.TestCase):
         with patch.object(Trace, "linear", populate):
             self.assertEqual(model.linear("L06.", "q", np.ones(1))[0], 1)
             self.assertEqual(model.linear("L06.", "q", np.ones(1))[0], 1)
+
+    def test_strategy(self):
+        from npu.selection import select_strategy
+
+        path = Path(__file__).parent / "results" / "v81-depths.jsonl"
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        self.assertEqual(select_strategy(rows), (0, False))
+        for r in rows:
+            if r["depth"] == 2:
+                r["seconds"] = r["ttft"] + 1
+        self.assertEqual(select_strategy(rows), (2, False))
+        next(r for r in rows if r["depth"] == 2)["match"] = False
+        self.assertEqual(select_strategy(rows), (0, False))
+        with self.assertRaises(ValueError):
+            select_strategy(rows[1:])
+
+    def test_hardware_int8(self):
+        path = Path(__file__).parent / "results" / "v81-hmx-int8.jsonl"
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        self.assertEqual([r["k"] for r in rows], [32, 64, 128, 256, 1152, 2304])
+        self.assertTrue(all(r["exact"] == 2048 and r["max_error"] == 0 for r in rows))
+
+    def test_numpy_import_from_npu(self):
+        import subprocess
+        import sys
+
+        subprocess.run(
+            [sys.executable, "-c", "import concurrent.futures, numpy.testing"],
+            cwd=Path(__file__).parent / "npu",
+            check=True,
+        )
+
+    def test_hardware_selection(self):
+        from npu.selection import select_flags
+
+        path = Path(__file__).parent / "results" / "v81-wide.jsonl"
+        rows = list(map(json.loads, path.read_text().splitlines()))
+        self.assertEqual(select_flags(rows, rows[0]["build"]), 3)

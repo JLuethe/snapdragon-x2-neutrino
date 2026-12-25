@@ -1,0 +1,6 @@
+{"k": 32, "exact": 2048, "max_error": 0, "us": 375, "peak": 48.0}
+{"k": 64, "exact": 2048, "max_error": 0, "us": 429, "peak": 48.0}
+{"k": 128, "exact": 2048, "max_error": 0, "us": 544, "peak": 48.0}
+{"k": 256, "exact": 2048, "max_error": 0, "us": 748, "peak": 48.0}
+{"k": 1152, "exact": 2048, "max_error": 0, "us": 3512, "peak": 48.0}
+{"k": 2304, "exact": 2048, "max_error": 0, "us": 6691, "peak": 48.0}
