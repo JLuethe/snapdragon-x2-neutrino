@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neutrino-2-X2 | Architecture workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060c18;color:#e9f4ff;font:15px "Liberation Sans",Arial,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,footer{padding:12px 2.4vw;background:#0b1527}header{border-bottom:1px solid #253551}footer{border-top:1px solid #253551;color:#94aec9;gap:20px}b{letter-spacing:1.5px;font-size:13px;margin-right:12px}
+button,a{font:inherit;color:#b5cde3;background:none;border:none;cursor:pointer;text-decoration:none}button{padding:8px 11px;border-radius:6px}button:hover,button[aria-pressed=true]{color:#67edf9;background:#183449}a:hover{text-decoration:underline;color:#66eeff}main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+svg{width:100%;height:100%;display:block}svg g[data-section]{cursor:zoom-in}svg g[data-section]:hover{filter:brightness(1.13)}svg.focus{cursor:zoom-out}
+svg.focus g[data-section]{cursor:zoom-out;filter:none}.right{margin-left:auto}a.file{padding:6px;color:#64ebcb}small{font-size:13px}#status{color:#b8b9ec}
+@media(max-width:850px){body{font-size:13px}header,nav,footer{gap:3px}button{padding:6px}footer{gap:10px}b{display:none}small{display:none}}
+@media print{header,footer{display:none}body,main{height:auto;display:block}svg{height:auto}@page{size:landscape;margin:0}}
+</style>
+<header><b>GHOSTDRAKE</b><nav aria-label="Diagram sections"></nav><div class="right"><a class="file" href="Neutrino-2-X2.svg" download>SVG ↓</a><a class="file" href="Neutrino-2-X2.png" download>4K PNG ↓</a></div></header>
+<main><!--ART--></main>
+<footer><span id="status" aria-live="polite">Select a section to zoom</span><small>0–7 &nbsp; Select &nbsp; · &nbsp; Esc &nbsp; Overview</small><span class="right">Sources</span><a href="https://huggingface.co/docs/transformers/en/model_doc/inkling2_loop">Inkling-2-Mini ↗</a><a href="https://www.fermionresearch.com/research/neutrino-2/">Neutrino-2 ↗</a><a href="https://github.com/JLuethe/snapdragon-x2-neutrino/tree/main/npu">X2 implementation ↗</a></footer>
+<script>
+const diagram=document.querySelector('svg'), nav=document.querySelector('nav')
+const modes=[['Overview','',0,0,1920,1080],['Models','compare',29,157,452,405],['Routing','router',28,558,454,226],['Decoder','engine',494,155,840,627],['Weights','compression',1348,159,549,328],['KV cache','cache',1348,485,549,300],['EAGLE-3','draft',26,791,789,221],['Snapdragon','snapdragon',811,787,1076,233]]
+let active=0
+function show(i){
+ active=i
+ diagram.setAttribute('viewBox',modes[i].slice(2).join(' '))
+ diagram.classList.toggle('focus',!!i)
+ document.querySelectorAll('svg>g').forEach(el=>el.style.display=!i||el.id==='background'||el.id===modes[i][1]?'':'none')
+ Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ document.getElementById('status').textContent=i?'Click diagram to return':'Select a section to zoom'
+}
+modes.forEach(([name,id],i)=>{
+ const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>show(i);nav.append(btn)
+ if(id)document.getElementById(id).dataset.section=i
+})
+diagram.onclick=e=>show(active?0:Number(e.target.closest('[data-section]')?.dataset.section||0))
+window.onkeydown=e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='Escape')show(0);if(/^[0-7]$/.test(e.key))show(+e.key)}
+show(0)
+</script></html>

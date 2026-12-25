@@ -6,6 +6,10 @@ Powered by Neutrino, Fermion Research
 
 The Hugging Face model card is available at [Jpluethe/Neutrino-2-X2](https://huggingface.co/Jpluethe/Neutrino-2-X2). Download the original weights from Fermion Research and convert them locally.
 
+[![Neutrino-2-X2 architecture, expert routing, attention cache and Snapdragon port](docs/architecture/preview.png)](docs/architecture/Neutrino-2-X2.png)
+
+[4K poster](docs/architecture/Neutrino-2-X2.png) · [Architecture workspace and editable files](docs/architecture/)
+
 ## Hexagon v81 NPU preview
 
 [Ghostdrake HTP](npu/README.md) runs the Neutrino-2 target and optional EAGLE-3 draft on the X2 CDSP. It uses a separate 7.43 GB image with packed experts, HMX dense tiles and a persistent FastRPC mapping. The host handles tokenization, weight transfers and generation control. The NPU launcher fails if the backend is unavailable.
