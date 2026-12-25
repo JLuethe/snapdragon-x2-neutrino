@@ -271,7 +271,7 @@ struct Engine {
     project(l, true, false);
     for (int b = 0; b < batch; b++) {
       auto &a = frames[b];
-      correction(l, true, a.q, a.y);
+      correction(l, true, a.ox, a.y);
       conv(h, pos + b, a.y, D, h[pos + b].post,
            l.s("post_attention_convolution.conv1d.weight"));
       route(l, a, i, blocks, loop);

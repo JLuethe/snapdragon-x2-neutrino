@@ -6,9 +6,11 @@ import json
 import numpy as np
 from image import root
 from run import HTP, Ghost, Layout
+from selection import build_id
 
 
 def compare(wide=False):
+    identity = build_id()
     data = np.load(root / "reference.npz")
     ids = data["prompt"].tolist()
     layout = Layout(128, "fp32", False)
@@ -29,6 +31,8 @@ def compare(wide=False):
                 json.dumps(
                     {
                         "tuning": flags,
+                        "checked": True,
+                        "build": identity,
                         "ids": tokens,
                         "visits": len(g.visits),
                         "attention_us": sum(v[8] for v in g.visits),

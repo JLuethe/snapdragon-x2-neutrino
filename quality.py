@@ -8,6 +8,8 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlencode
 
+ENGINE_VERSION = "rotated-eora-v1"
+
 SETS = {
     "gsm": ("openai/gsm8k", "main", "test"),
     "math": ("HuggingFaceH4/MATH-500", "default", "test"),
@@ -146,6 +148,8 @@ def run(args):
         for line in args.resume.read_text().splitlines():
             row = json.loads(line)
             if "case" in row:
+                if row.get("engine") != ENGINE_VERSION:
+                    raise ValueError("incompatible evaluation engine")
                 if row.get("budget") != args.tokens:
                     raise ValueError("mismatched completion budget")
                 previous[(row["suite"], row["case"])] = row
@@ -214,6 +218,7 @@ def run(args):
                         {
                             "suite": name,
                             "case": i,
+                            "engine": ENGINE_VERSION,
                             "budget": args.tokens,
                             "correct": result,
                             "tokens": len(out),

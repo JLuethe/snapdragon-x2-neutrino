@@ -12,6 +12,10 @@ Download [converted Ghostdrake weights and checksums](https://huggingface.co/Jpl
 
 [Download the ARM64 CPU preview](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.0) · [Installation and evaluation guide](RELEASE.md)
 
+## Native inference correction
+
+The v0.2.0 binaries apply 24 low-rank corrections in the wrong activation basis. Rebuild from the current source to pick up the fix. The existing converted images already store the correctly rotated matrices. Earlier quality results and benchmarks describe the original engine. See [the numerical probes](OVERNIGHT.md) for the validation status of each backend.
+
 ## Quick install
 
 On a configured Snapdragon X2 Linux system, run `./install` and then `./ghostdrake-x2 'The capital of France is'`. The installer selects a backend and verifies a preconverted model. See the [release guide](RELEASE.md) for prerequisites, CPU binaries, the standalone C++ server, Open WebUI and validation commands.

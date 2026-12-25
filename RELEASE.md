@@ -2,6 +2,8 @@
 
 Powered by Neutrino, Fermion Research
 
+**Accuracy notice.** The downloadable v0.2.0 preview predates the rotated EoRA correction. Build current source with the same model files. See [the validation notes](OVERNIGHT.md).
+
 [Weights and model terms](https://huggingface.co/Jpluethe/Neutrino-2-X2) · [NPU setup](npu/README.md#setup) · [Measurements](npu/V81.md)
 
 ## Install from source

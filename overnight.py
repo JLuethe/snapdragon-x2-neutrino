@@ -71,7 +71,23 @@ def summary(folder):
                     ),
                 )
             )
-    for row in load(root / "visits.jsonl") + load(folder / "visits.jsonl"):
+    for label, file in [
+        ("Original CPU", "route-control.jsonl"),
+        ("Corrected CPU", "route-corrected.jsonl"),
+    ]:
+        rows = [r for r in load(root / file) if not r["approx"]]
+        if rows:
+            values.append(
+                (
+                    label + " • exact expert sets",
+                    f"{sum(r['exact_sets'] for r in rows)} / {sum(r['visits'] for r in rows)}",
+                )
+            )
+    for row in load(root / "eora-layouts.jsonl"):
+        values.append(
+            (row["layout"] + " • seven-position logit RMSE", round(row["rmse"], 7))
+        )
+    for row in load(folder / "visits.jsonl"):
         values.append(
             (
                 f"{row['backend']} • probe {row['case']} • first hidden Δ > 1% (token, visit)",

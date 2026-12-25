@@ -90,25 +90,37 @@ def capture(directory, count):
                 with np.load(path) as row:
                     np.testing.assert_array_equal(row["ids"], ids)
                 continue
-            model.history.clear()
-            model.kv.clear()
-            model.routes = []
-            model.states = []
-            for token in ids:
-                guard.check()
-                final = model.step(token)
-            ref = model.head(final)
+            previous = root / "parity-v1" / path.name
+            if previous.exists():
+                # Preserve the original Python computation for a paired comparison.
+                # Never reuse CPU logits from the pre-correction engine.
+                with np.load(previous) as row:
+                    np.testing.assert_array_equal(row["ids"], ids)
+                    ref, routes, states = row["reference"], row["routes"], row["states"]
+            else:
+                model.history.clear()
+                model.kv.clear()
+                model.routes = []
+                model.states = []
+                for token in ids:
+                    guard.check()
+                    final = model.step(token)
+                ref = model.head(final)
+                routes = np.array(model.routes, dtype=np.int16).reshape(len(ids), 48, 8)
+                states = np.array(model.states).reshape(len(ids), 48, -1)
+            if states.shape != (len(ids), 48, 2304) or not np.isfinite(states).all():
+                raise ValueError("invalid reference states")
+            route_metrics(routes, routes)
             native = cpu.head(cpu.forward(ids, 0)[-1])
             metrics = compare(native, ref)
-            assert len(model.routes) == len(model.states) == len(ids) * 48
             tmp = path.with_suffix(".tmp.npz")
             np.savez(
                 tmp,
                 ids=ids,
                 reference=ref,
                 cpu=native,
-                routes=np.array(model.routes, dtype=np.int16).reshape(len(ids), 48, 8),
-                states=np.array(model.states).reshape(len(ids), 48, -1),
+                routes=routes,
+                states=states,
             )
             tmp.replace(path)
             print(
@@ -185,6 +197,6 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=["capture", "device"])
     parser.add_argument("--count", type=int, default=100, choices=range(1, 101))
     args = parser.parse_args()
-    folder = root / "parity-v1"
+    folder = root / "parity-eora"
     folder.mkdir(exist_ok=True, mode=0o700)
     (capture if args.mode == "capture" else device)(folder, args.count)

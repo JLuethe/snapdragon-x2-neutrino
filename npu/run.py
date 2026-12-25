@@ -332,7 +332,21 @@ if __name__ == "__main__":
     ap.add_argument("--global-kv", choices=MODES)
     ap.add_argument("--recent-fp16", type=int, default=0)
     ap.add_argument("--dma", action="store_true")
+    ap.add_argument(
+        "--tuning-results", help="Select from a verified ./htp tune --wide JSONL"
+    )
     args = ap.parse_args()
+    flags = 0
+    if args.tuning_results:
+        from selection import build_id, select_flags
+
+        if args.hmx_experts or args.dma:
+            ap.error("wide measurements cover staged HVX without DMA")
+        try:
+            with open(args.tuning_results) as stream:
+                flags = select_flags(list(map(json.loads, stream)), build_id())
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            ap.error(str(e))
     try:
         layout = Layout(
             args.context,
@@ -347,7 +361,11 @@ if __name__ == "__main__":
         ap.error(str(e))
     with HTP(layout.mib) as s:
         m = Ghost(s, args.hmx_experts, layout, args.resident, args.dma)
+        if flags:
+            m.ctl[1] = flags
+            m.call(28, 0)
         ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
         out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
+        stats["tuning"] = flags
         print(m.tok.decode(out, skip_special_tokens=True))
         print(json.dumps(stats), file=sys.stderr)

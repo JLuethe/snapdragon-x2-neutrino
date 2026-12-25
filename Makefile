@@ -9,7 +9,8 @@ expand.so: expand.cpp
 
 FLAGS = -O3 -std=c++20 -fopenmp -fno-math-errno -march=armv8.6-a+dotprod+i8mm+bf16
 engine.so: engine.cpp draft.hpp kernel.hpp model.hpp $(wildcard graph/*.inc) packed.cpp expand.cpp
-	$(CXX) $(FLAGS) -fPIC -shared engine.cpp packed.cpp -o $@
+	$(CXX) $(FLAGS) -fPIC -shared engine.cpp packed.cpp -o $@.tmp
+	mv $@.tmp $@
 
 ghost: ghost.cpp kernel.hpp model.hpp $(wildcard graph/*.inc) packed.cpp expand.cpp
 	$(CXX) $(FLAGS) ghost.cpp packed.cpp -lpcre2-8 -o $@

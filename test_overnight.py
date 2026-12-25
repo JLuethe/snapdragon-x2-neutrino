@@ -114,3 +114,60 @@ class OvernightTests(unittest.TestCase):
         y["sections"]["tail"] = "d"
         with self.assertRaises(ValueError):
             compare(x, y, True)
+
+    def test_wide_selection(self):
+        from npu.selection import select_flags
+
+        rows = [
+            {
+                "build": "fixture",
+                "tuning": i,
+                "checked": True,
+                "ids": [1, 2, 3],
+                "visits": 144,
+                "decode_tps": 1 + i / 10,
+            }
+            for i in [*range(8), *reversed(range(8))]
+        ]
+        self.assertEqual(select_flags(rows, "fixture"), 7)
+        rows[8]["decode_tps"] = 0.5
+        self.assertEqual(select_flags(rows, "fixture"), 6)
+        with self.assertRaises(ValueError):
+            select_flags(rows, "stale")
+        with self.assertRaises(ValueError):
+            select_flags(rows[:-1], "fixture")
+        rows[8]["checked"] = False
+        with self.assertRaises(ValueError):
+            select_flags(rows, "fixture")
+
+    def test_correction_traces(self):
+        root = Path(__file__).parent / "results"
+        totals = []
+        for name in ("route-control-legacy", "route-corrected"):
+            records = list(
+                map(json.loads, (root / f"{name}.jsonl").read_text().splitlines())
+            )
+            rows = [r for r in records if not r["approx"]]
+            self.assertEqual([r["case"] for r in rows], [0, 8, 20, 40, 60])
+            self.assertEqual(sum(r["visits"] for r in rows), 1536)
+            totals.append(sum(r["exact_sets"] for r in rows))
+        self.assertEqual(totals, [1305, 1520])
+
+    def test_rounding(self):
+        from unittest.mock import patch
+
+        from parity import Trace
+        from rounding_probe import Rounded
+
+        model = Rounded.__new__(Rounded)
+        model.cache = {}
+
+        def populate(self, prefix, name, x):
+            w = self.cache.setdefault(
+                prefix + "attn." + name + ".", np.array([[1.0001]], dtype="f")
+            )
+            return w @ x
+
+        with patch.object(Trace, "linear", populate):
+            self.assertEqual(model.linear("L06.", "q", np.ones(1))[0], 1)
+            self.assertEqual(model.linear("L06.", "q", np.ones(1))[0], 1)

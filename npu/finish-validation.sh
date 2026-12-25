@@ -25,7 +25,7 @@ if [[ ${GHOSTDRAKE_EXTENDED:-0} == 1 ]]; then
     done
     "$py" visit_probe.py device "${cases[@]}" > "$out/visits.jsonl"
   fi
-  if [[ -s "$root/parity-v1/099.npz" ]]; then
+  if [[ -s "$root/parity-eora/099.npz" ]]; then
     "$py" parity.py device > "$out/parity.jsonl"
     "$py" npu/analysis_report.py routes "$out/parity.jsonl" > "$out/experts.json"
   fi

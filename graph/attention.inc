@@ -1,3 +1,5 @@
+  // Conversion rotates EoRA B into the same basis as its dense projection.
+  // Both projections must consume the identical rotated activation.
   void correction(Layer &l, bool output, float *x, float *y) {
     if (!l.corr[output][0])
       return;
@@ -24,7 +26,7 @@
     mv(l.s("self_attn.sink_proj.weight"), a.x[0], a.sink, 24, D);
   }
   void keys(Layer &l, Frame &a, History &h, int t, bool full) {
-    correction(l, false, a.x[0], a.q);
+    correction(l, false, a.z[0], a.q);
     for (int j = 0; j < 2; j++) {
 
       float *x = j ? a.v : a.k;
@@ -102,6 +104,15 @@
     }
     partial_sort(ids, ids + 8, ids + 128,
                  [&](int a, int b) { return p[a] + bias[a] > p[b] + bias[b]; });
+#ifdef GHOST_TRACE
+    // Control experiment only. Keep native probabilities and change just
+    // the selected set, in the reference's order of accumulation.
+    if (fixed_routes) {
+      auto forced = fixed_routes + ((&a - frames.get()) * 48 + trace_visit) * 8;
+      for (int k = 0; k < 8; k++)
+        ids[7 - k] = forced[k];
+    }
+#endif
     float total = 0;
     for (int k = 0; k < 8; k++)
       total += p[ids[k]];

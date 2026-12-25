@@ -63,15 +63,21 @@ class Detailed(Trace):
         return y
 
 
-def cpu(ids, approx):
+def cpu(ids, approx, fixed=None):
     lib = ct.CDLL(str(Path(__file__).with_name("trace_engine.so")))
     p = ct.c_void_p
     lib.create.argtypes = [ct.c_char_p, ct.c_int, ct.c_int]
     lib.create.restype = p
-    lib.capture_visits.argtypes = [p, p, ct.c_int, p, p, p]
+    lib.capture_visits.argtypes = [p, p, ct.c_int, p, p, p, p]
     lib.destroy.argtypes = [p]
     lib.destroy.restype = None
-    ids = np.asarray(ids, dtype="i4")
+    ids = np.ascontiguousarray(ids, dtype="i4")
+    if ids.ndim != 1 or not 1 <= len(ids) <= 64 or ids.min() < 0 or ids.max() >= 200058:
+        raise ValueError("invalid token batch")
+    if fixed is not None:
+        fixed = np.ascontiguousarray(fixed, dtype="i4")
+        if fixed.shape != (len(ids), 48, 8):
+            raise ValueError("invalid fixed routes")
     states = np.empty((len(ids), 48, WIDTH), "f")
     routes = np.empty((len(ids), 48, 8), "i4")
     taps = np.empty((len(ids), 4, D), "f")
@@ -86,6 +92,7 @@ def cpu(ids, approx):
             states.ctypes.data,
             routes.ctypes.data,
             taps.ctypes.data,
+            None if fixed is None else fixed.ctypes.data,
         ):
             raise RuntimeError("capture failed")
         return states, routes

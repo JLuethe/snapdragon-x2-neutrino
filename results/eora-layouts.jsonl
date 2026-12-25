@@ -1,0 +1,3 @@
+{"layout": "int8", "matrices": 24, "matched": 7, "rmse": 0.0008141678408719599}
+{"layout": "packed", "matrices": 24, "matched": 7, "rmse": 0.0008141678408719599}
+{"layout": "index16", "matrices": 24, "matched": 7, "rmse": 0.0008141678408719599}
