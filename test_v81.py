@@ -14,6 +14,16 @@ def evidence(name):
 
 
 class HardwareTests(unittest.TestCase):
+    def test_first_checkpoint(self):
+        config, *steps, result = evidence("retrieval-1k")
+        self.assertEqual(config["kv"], "balanced")
+        self.assertEqual(sum(r["chunk"] for r in steps), 1024)
+        self.assertEqual(steps[-1]["tokens"], result["length"])
+        self.assertEqual(result["length"], 1024)
+        self.assertTrue(result["match"])
+        self.assertEqual(result["token"], config["expected"])
+        self.assertEqual(result["rank"], 1)
+
     def test_paired_profiles(self):
         rows = evidence("profile")
         staged, pinned = [r for r in rows if "ids" in r]
