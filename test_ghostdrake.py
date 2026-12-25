@@ -69,3 +69,36 @@ class DirectoryTests(unittest.TestCase):
         check_offsets(records, 1, (2, 4, 8), 12)
         with self.assertRaisesRegex(ValueError, "offset"):
             check_offsets(records[::-1], 0, (2, 4, 8), 10)
+
+
+class LayoutTests(unittest.TestCase):
+    def test_known_tiles(self):
+        from layout import server_order
+
+        # Each lane has the same byte ramp shifted by its row index.
+        layouts = {
+            4: ([8], "0302010007060504"),
+            5: ([8, 2], "03020100070605040908"),
+            6: ([8, 4], "03020100070605040b0a0908"),
+            7: ([8, 4, 2], "03020100070605040b0a09080d0c"),
+            8: ([16], "03020100070605040b0a09080f0e0d0c"),
+        }
+        for rate, (planes, expected) in layouts.items():
+            with self.subTest(rate=rate):
+                tile = bytearray()
+                base = 0
+                for width in planes:
+                    for row in range(32):
+                        tile.extend(range(base + row, base + row + width))
+                    base += width
+                block = bytes(tile) + bytes(len(tile))
+                result = server_order(block, 32, 128, rate)
+                reference = b"".join(bytes(v + r for v in bytes.fromhex(expected))
+                                     + bytes(2 * rate) for r in range(32))
+                self.assertEqual(result, reference)
+
+    def test_short_block(self):
+        from layout import server_order
+
+        with self.assertRaises(ValueError):
+            server_order(b"", 32, 64, 4)

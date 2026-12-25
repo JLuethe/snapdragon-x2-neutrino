@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from ghostdrake import inventory
+from layout import server_order
 
 
 def read_entry(stream, entry):
@@ -35,7 +36,23 @@ def check_offsets(records, column, shape, size):
         raise ValueError("inconsistent packed size")
 
 
-def compare(mac, server):
+def check_packed(mac, entry, records, col, shape, wire, layer, key):
+    hashes = {rate: hashlib.sha256() for rate in range(4, 9)}
+    mac.seek(entry["offset"])
+    _, rows, cols = shape
+    for record in records:
+        rate = record[col]
+        block = mac.read(rows * cols * rate // 32)
+        hashes[rate].update(server_order(block, rows, cols, rate))
+    for rate, digest in hashes.items():
+        field = (layer, f"{key}::p_r{rate}")
+        if field not in wire and all(r[col] != rate for r in records):
+            continue
+        if digest.hexdigest() != wire[field][2]:
+            raise ValueError(f"{field} packed hash mismatch")
+
+
+def compare(mac, server, payloads=False):
     mac_data, _ = inventory(mac)
     server_data, _ = inventory(server)
     if (mac_data["format"], server_data["format"]) != (
@@ -63,11 +80,16 @@ def compare(mac, server):
                 _, length, digest = wire[layer, key + "::" + field]
                 if len(block) != length or hashlib.sha256(block).hexdigest() != digest:
                     raise ValueError(f"{layer} {key} {field} mismatch")
+            if payloads:
+                check_packed(mac, tensors[prefix + key + "_pay"], records, col, shape,
+                             wire, layer, key)
             rates.update(rate_bytes)
             weights += math.prod(shape)
             packed += size
     print(f"{len(layers)} layers, {rates.total()} expert projections")
     print("Rate and alpha hashes match the server directory.")
+    if payloads:
+        print("Reordered packed expert hashes match the server directory.")
     print("Projection counts by rate:", dict(sorted(rates.items())))
     print(f"{packed:,} packed bytes / {weights:,} weights = {8*packed/weights:.4f} bits/weight")
     print("Excludes scales and metadata. Packed values have not been decoded.")
@@ -77,6 +99,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mac", type=Path)
     parser.add_argument("server", type=Path)
+    parser.add_argument("--payloads", action="store_true", help="reorder and hash all experts")
     args = parser.parse_args()
     with args.mac.open("rb") as mac, args.server.open("rb") as server:
-        compare(mac, server)
+        compare(mac, server, args.payloads)
