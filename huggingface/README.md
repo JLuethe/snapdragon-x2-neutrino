@@ -35,7 +35,7 @@ Each `.x2` file contains the same Neutrino-2 model and [EAGLE-3 draft](https://h
 
 ## Run locally
 
-[Ghostdrake v0.2.0](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.0) includes ARM64 Linux CPU binaries. The [source installer](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/RELEASE.md) selects a backend and verifies the downloaded files. Build Hexagon support locally with the SDK.
+[Ghostdrake v0.2.1](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1) includes ARM64 Linux CPU binaries. The [source installer](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/RELEASE.md) selects a backend and verifies the downloaded files. Build Hexagon support locally with the SDK.
 
 Follow the [runtime setup](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup) for the ARM64 Linux dependencies and Hexagon toolchain. Skip the original weight downloads and conversion steps. From the Ghostdrake checkout with the Hugging Face CLI installed, run the following commands.
 
@@ -55,6 +55,12 @@ We converted Fermion Research's Neutrino-2 and its speculative head into aligned
 
 ## Snapdragon X2 NPU results
 
+[Ghostdrake v0.2.1](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1) fixes the native low-rank attention projections. Upgrade the runtime if using v0.2.0. Existing weight files remain compatible. All three [CPU layouts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/eora-layouts.jsonl) matched seven reference predictions. On [100 short prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-parity100.jsonl) the CPU and Python reference agreed on 98 first tokens.
+
+The [72-case Hexagon sweep](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-depths.jsonl) reproduced baseline tokens across four prompts and 18 decoding settings each. Pooled generation excluding first-token latency measured 0.468 tokens/s for ordinary decoding and 0.451 for adaptive EAGLE-3. Ordinary decoding remains the default. [All 72 cache kernel checks](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-kv-72.jsonl) passed through 8,192 positions. The corrected long-text retrieval run is pending.
+
+### Historical measurements before the correction
+
 Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of shared memory running ARM64 Linux.
 
 | Test | Result | Scope |
@@ -68,7 +74,7 @@ The [original 2K retrieval test](https://github.com/JLuethe/snapdragon-x2-neutri
 
 In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The NPU control is pending.
 
-The first [CPU quality pilot](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/quality-pilot.jsonl) scored 2/10 on the first ten GSM8K test examples. We disabled thinking and asked for the final number. Five outputs reached the 160-token cap. Fermion reports [96.36% on GSM8K](https://www.fermionresearch.com/research/neutrino-2/). Our sample and scoring protocol differ, so this diagnostic cannot estimate accuracy retention.
+The [corrected CPU run](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/gsm-corrected.jsonl) scored **299/1,319 (22.67%) on GSM8K**. Greedy decoding used thinking disabled, a final-number prompt and a 160-token cap. 318 responses reached the cap without an end marker. Scoring used the last number. This protocol cannot establish retention of Fermion’s reported accuracy.
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 

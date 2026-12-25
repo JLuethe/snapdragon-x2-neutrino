@@ -10,11 +10,11 @@ Download [converted Ghostdrake weights and checksums](https://huggingface.co/Jpl
 
 [4K poster](docs/architecture/Neutrino-2-X2.png) · [Architecture workspace and editable files](docs/architecture/)
 
-[Download the ARM64 CPU preview](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.0) · [Installation and evaluation guide](RELEASE.md)
+[Download the ARM64 CPU preview](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1) · [Installation and evaluation guide](RELEASE.md)
 
 ## Native inference correction
 
-The v0.2.0 binaries apply 24 low-rank corrections in the wrong activation basis. Rebuild from the current source to pick up the fix. The existing converted images already store the correctly rotated matrices. Earlier quality results and benchmarks describe the original engine. See [the numerical probes](OVERNIGHT.md) for the validation status of each backend.
+The v0.2.0 binaries apply 24 low-rank corrections in the wrong activation basis. Use v0.2.1 or rebuild from the current source. The existing converted images already store the correctly rotated matrices. Earlier quality results and benchmarks describe the original engine. See [the numerical probes](OVERNIGHT.md) for the validation status of each backend.
 
 ## Quick install
 
@@ -35,6 +35,12 @@ The raw launcher defaults to FP16 KV at 1,024 positions. For local streaming cha
 
 ### Snapdragon X2 NPU results
 
+[Ghostdrake v0.2.1](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1) fixes the native low-rank attention projections. Upgrade the runtime if using v0.2.0. Existing weight files remain compatible. All three [CPU layouts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/eora-layouts.jsonl) matched seven reference predictions. On [100 short prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-parity100.jsonl) the CPU and Python reference agreed on 98 first tokens.
+
+The [72-case Hexagon sweep](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-depths.jsonl) reproduced baseline tokens across four prompts and 18 decoding settings each. Pooled generation excluding first-token latency measured 0.468 tokens/s for ordinary decoding and 0.451 for adaptive EAGLE-3. Ordinary decoding remains the default. [All 72 cache kernel checks](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-kv-72.jsonl) passed through 8,192 positions. The corrected long-text retrieval run is pending.
+
+### Historical measurements before the correction
+
 Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of shared memory running ARM64 Linux.
 
 | Test | Result | Scope |
@@ -48,7 +54,7 @@ The [legacy retrieval probe](npu/V81.md#retrieval-control) included the earlier 
 
 In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The NPU control is pending.
 
-The first [CPU quality pilot](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/quality-pilot.jsonl) scored 2/10 on the first ten GSM8K test examples. We disabled thinking and asked for the final number. Five outputs reached the 160-token cap. Fermion reports [96.36% on GSM8K](https://www.fermionresearch.com/research/neutrino-2/). Our sample and scoring protocol differ, so this diagnostic cannot estimate accuracy retention.
+The [corrected CPU run](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/gsm-corrected.jsonl) scored **299/1,319 (22.67%) on GSM8K**. Greedy decoding used thinking disabled, a final-number prompt and a 160-token cap. 318 responses reached the cap without an end marker. Scoring used the last number. This protocol cannot establish retention of Fermion’s reported accuracy.
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 
@@ -89,7 +95,7 @@ Skip the last command if you omitted the draft. The standalone command is `./gho
 
 Select a smaller file with `LAYOUT=packed ./fast 'Hello' 8` or `./fast chat --layout packed 'Hello'`. Each file contains 128-byte aligned segments, interleaved gate and up rows, FP16 dense weights, the output head, tokenizer and optional converted draft. The INT8 layout stores exact signed codebook values with a shared factor of 1/32. Activations remain floating point by default. Chat option `--sdot` quantizes expert inputs and can change output.
 
-With the INT8 file warm, a 65-second test of 64-token prompts and 32 decode steps measured **28.15 prompt tokens/s and 13.51 generated tokens/s** at a sampled peak of 79.9°C. On this workload the original Python implementation reached 3.55 and 3.13 respectively. All 32 greedy IDs matched. Paging a cold file can take substantially longer. See [benchmark methods, raw results and limitations](results/README.md).
+Before the correction, with the INT8 file warm, a 65-second test of 64-token prompts and 32 decode steps measured **28.15 prompt tokens/s and 13.51 generated tokens/s** at a sampled peak of 79.9°C. On this workload the original Python implementation reached 3.55 and 3.13 respectively. All 32 greedy IDs matched. Paging a cold file can take substantially longer. See [benchmark methods, raw results and limitations](results/README.md).
 
 ## Resident API
 
