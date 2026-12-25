@@ -24,7 +24,7 @@ class HTP:
         ]
         if not self.sensors:
             raise RuntimeError("NPU thermal sensors unavailable")
-        if not 4 <= mib <= 1760:
+        if not 4 <= mib <= 2032:
             raise ValueError("arena size")
         self.peak = 0
         self.check()

@@ -59,4 +59,30 @@ Tasks 68–96 follow the proposed NPU roadmap. I added 97–107 for validation, 
 
 ## Remaining work
 
-Measure the cost of DSP cache invalidation separately from arithmetic, reduce dense weight traffic, validate multi-batch prompts and larger contexts, and expand the quality suite before tuning speculative depth. The HTP launcher currently supports raw greedy generation only.
+Measure the cost of DSP cache invalidation separately from arithmetic, reduce dense weight traffic, validate long text prompts at larger contexts, and expand the quality suite before tuning speculative depth. The HTP launcher currently supports raw greedy generation only.
+
+## Ghostdrake-KV
+
+See [design, measurements and scope](KV.md). The context lengths below refer to physical cache and numerical checks on the CDSP. End-to-end long-prompt quality remains open.
+
+### Phase 17
+
+- [x] 158–159. Separate convolution history and retain four taps plus rollback space in a ring.
+- [x] 160–161. Give local visits bounded windows and global visits independent full histories.
+- [x] 162. Verify content scores beyond the relative bias table against a numerical reference through 8K.
+- [x] 163–164. Size the arena per request and checkpoint the last verification batch.
+- [x] 165. Fill and verify 1K, 2K, 4K and 8K caches on v81.
+
+### Phase 18
+
+- [x] 166–170. Add FP16, INT8, INT4, both asymmetric pairs and per-head group scales.
+- [x] 171–172. Encode and unpack with HVX.
+- [x] 173–174. Read packed cache directly and stream softmax with the learned sink.
+- [x] 175. Record codec bandwidth and attention error.
+
+### Phase 19
+
+- [ ] 176–177. Obtain the standalone Fermion-KV release and review its software license and algorithm.
+- [ ] 178–179. Reproduce the released method numerically and port it to v81.
+- [x] 180–182. Implement HVX packing, evaluate an HMX QK tile and add independent Ghostdrake balanced and compact modes. Vendor-specific tuning remains open.
+- [ ] 183. Compare with Fermion reference outputs.

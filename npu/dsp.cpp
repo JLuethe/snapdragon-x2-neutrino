@@ -18,6 +18,8 @@ struct Context {
 };
 #include "expert.hpp"
 #include "graph.hpp"
+#include "kv.hpp"
+#include "kv_probe.hpp"
 #include "hmx.hpp"
 static Context *ctx(remote_handle64 h) { return (Context *)(uintptr_t)h; }
 extern "C" AEEResult ghosthtp_open(const char *, remote_handle64 *h) {
@@ -103,6 +105,10 @@ extern "C" AEEResult ghosthtp_bind(remote_handle64 h, int32 fd, uint32 bytes,
 }
 
 static int compute(Context *c, unsigned op, unsigned bytes) {
+  if (op == 12)
+    return kv_probe(c, bytes);
+  if (op == 14)
+    return kv_stress(c);
   if (op == 11)
     return tile_probe(c, bytes);
   if (op >= 3)

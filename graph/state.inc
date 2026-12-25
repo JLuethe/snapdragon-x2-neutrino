@@ -1,6 +1,18 @@
 struct State {
-  float k[1024], v[1024], kc[1024], vc[1024], post[D], mlp[D];
+#ifndef GHOST_HTP
+  float k[1024], v[1024];
+#endif
+  float kc[1024], vc[1024], post[D], mlp[D];
 };
+#ifdef GHOST_HTP
+struct History {
+  State ring[kv::History];
+  kv::Cache cache;
+  State &operator[](int pos) { return ring[pos % kv::History]; }
+};
+#else
+using History = State *;
+#endif
 struct alignas(128) Frame {
   float cur[D], blocks[5][D], initial[D], bank[2][D], messages[4][D], mix[3][D];
   float x[3][D], z[3][D], q[3072], k[1024], v[1024], og[3072], rel[384],
@@ -48,7 +60,7 @@ inline void control(const Layer &l, int idx, const float *msg, float *x) {
   for (int j = 0; j < D; j++)
     x[j] = x[j] * (1 - tanhf(forget[j])) + msg[j] * tanhf(gain[j]);
 }
-inline void conv(State *history, int pos, float *x, int n, float *saved,
+inline void conv(History &history, int pos, float *x, int n, float *saved,
                  const float *w, const float *dyn = nullptr) {
   copy_n(x, n, saved);
   for (int lag = 0; lag <= min(3, pos); lag++) {

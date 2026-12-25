@@ -7,15 +7,18 @@ import sys
 import time
 
 import numpy as np
+from cache_layout import MODES, Layout
 from image import Image, M, key
 from session_htp import HTP
 from tokenizers import Tokenizer
 
 
 class Ghost:
-    def __init__(self, s, hmx_experts=False):
-        if len(s.buf) != 1760 * M:
-            raise ValueError("requires 1760 MiB arena")
+    def __init__(self, s, hmx_experts=False, layout=None):
+        layout = layout or Layout()
+        self.layout = layout
+        if len(s.buf) < layout.mib * M:
+            raise ValueError("insufficient HTP arena")
         self.s = s
         self.file = Image()
         self.tok = Tokenizer.from_str(
@@ -24,7 +27,7 @@ class Ghost:
         self.ctl = s.buf[:4096].view("i4")
         self.ctl[32] = int(hmx_experts)
         self.trace = []
-        self.pos = 0
+        self.pos = self.batch_start = self.draft_pos = 0
         global_data = self.file["global"]
         fields = {
             a: (b, c)
@@ -40,8 +43,11 @@ class Ghost:
 
         self.tier = field("embed.tier_of_tok", "u1")
         self.row = field("embed.row_of_tok", "u4")
-        self.send(592 * M, global_data)
+        self.ctl[33:37] = [layout.context, *MODES[layout.mode], layout.draft]
+        self.send(len(s.buf) - 1168 * M, global_data)
         self.call(3, len(global_data))
+        if self.ctl[37] != layout.size:
+            raise RuntimeError("cache layout mismatch, rebuild ./htp build")
 
     def send(self, off, data):
         if not self.s.addr:
@@ -71,7 +77,11 @@ class Ghost:
     def forward(self, ids, pos=None, verbose=False):
         if pos is None:
             pos = self.pos
-        if not 0 <= pos <= self.pos or not 0 < len(ids) <= 17 or pos + len(ids) > 128:
+        if (
+            pos not in (0, self.pos)
+            or not 0 < len(ids) <= 17
+            or pos + len(ids) > self.layout.context
+        ):
             raise ValueError("context limit")
         if not self.s.addr:
             raise RuntimeError("session closed")
@@ -108,10 +118,11 @@ class Ghost:
                     file=sys.stderr,
                     flush=True,
                 )
+        self.batch_start = pos
         self.pos = pos + len(ids)
 
     def head(self, pos):
-        if not 0 <= pos < self.pos:
+        if not self.batch_start <= pos < self.pos:
             raise ValueError(pos)
         if not self.s.addr:
             raise RuntimeError("session closed")
@@ -123,11 +134,11 @@ class Ghost:
         return int(self.ctl[3]), logits
 
     def propose(self, token, n):
-        if not self.file.draft:
+        if not (self.layout.draft and self.file.draft):
             raise ValueError("HTP image has no EAGLE draft")
         if not self.s.addr:
             raise RuntimeError("session closed")
-        self.ctl[1:3] = [min(self.draft_pos, self.pos - 1), self.pos]
+        self.ctl[1:3] = [self.draft_pos, self.pos]
         self.s.check()
         self.call(9, 0)
         self.draft_pos = self.pos
@@ -142,15 +153,24 @@ class Ghost:
         return out
 
     def generate(self, ids, count=1, depth=0, verbose=False):
-        if not ids or not 1 <= count <= 128 - len(ids) or not 0 <= depth <= 16:
+        if (
+            not ids
+            or not 1 <= count <= self.layout.context - len(ids)
+            or not 0 <= depth <= 16
+        ):
             raise ValueError("invalid length")
-        if depth and not self.file.draft:
+        if depth and not (self.file.draft and self.layout.draft):
             raise ValueError("HTP image has no EAGLE draft")
         self.pos = self.draft_pos = 0
         self.trace.clear()
         start = time.perf_counter()
         for i in range(0, len(ids), 17):
             self.forward(ids[i : i + 17], verbose=verbose)
+            if depth and self.pos < len(ids):
+                self.ctl[1:3] = [self.draft_pos, self.pos]
+                self.s.check()
+                self.call(9, 0)
+                self.draft_pos = self.pos
         pre = time.perf_counter()
         token, first_logits = self.head(self.pos - 1)
         out = [token]
@@ -174,6 +194,9 @@ class Ghost:
                     # The next forward writes from this position. KV and convolution
                     # readers only inspect positions through their current input.
                     self.pos = begin + j + 1
+                    if j < n:
+                        self.ctl[1] = self.pos
+                        self.call(13, 0)
                     break
                 accepted += 1
         end = time.perf_counter()
@@ -187,6 +210,9 @@ class Ghost:
             rec["dsp_us"] += dsp
             rec["rpc_us"] += wall
         stats = {
+            "context": self.layout.context,
+            "kv": self.layout.mode,
+            "target_kv_bytes": self.layout.target,
             "depth": depth,
             "prompt": len(ids),
             "tokens": len(out),
@@ -211,9 +237,15 @@ if __name__ == "__main__":
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--draft", type=int, choices=range(17), default=0)
     ap.add_argument("--hmx-experts", action="store_true")
+    ap.add_argument("--kv", choices=MODES, default="fp16")
+    ap.add_argument("--context", type=int, default=1024)
     args = ap.parse_args()
-    with HTP(1760) as s:
-        m = Ghost(s, args.hmx_experts)
+    try:
+        layout = Layout(args.context, args.kv, bool(args.draft))
+    except ValueError as e:
+        ap.error(str(e))
+    with HTP(layout.mib) as s:
+        m = Ghost(s, args.hmx_experts, layout)
         ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
         out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
         print(m.tok.decode(out, skip_special_tokens=True))

@@ -1,0 +1,4 @@
+{"context": 1024, "kv": "compact", "bytes": 78643200, "written_heads": 393216, "verified_heads": 393216, "rollback": 16, "conv_lags": 3, "peak": 42.2}
+{"context": 2048, "kv": "compact", "bytes": 92774400, "written_heads": 786432, "verified_heads": 463872, "rollback": 16, "conv_lags": 3, "peak": 41.1}
+{"context": 4096, "kv": "compact", "bytes": 118988800, "written_heads": 1572864, "verified_heads": 594944, "rollback": 16, "conv_lags": 3, "peak": 41.1}
+{"context": 8192, "kv": "compact", "bytes": 171417600, "written_heads": 3145728, "verified_heads": 857088, "rollback": 16, "conv_lags": 3, "peak": 41.1}

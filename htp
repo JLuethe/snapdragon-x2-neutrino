@@ -6,6 +6,9 @@ py="$root/venv/bin/python"
 case "${1:-}" in
   build) exec ./npu/build.sh ;;
   convert) exec "$py" npu/image.py ;;
+  kv-check) OPENBLAS_NUM_THREADS=1 exec "$py" npu/kv_check.py ;;
+  kv-stress) exec "$py" npu/kv_stress.py ;;
+  kv-smoke) exec "$py" npu/kv_smoke.py ;;
   audit) exec "$py" npu/audit_htp.py ;;
   rollback) exec "$py" npu/rollback.py ;;
   smoke) exec "$py" npu/smoke_htp.py ;;

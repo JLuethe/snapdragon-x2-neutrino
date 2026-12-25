@@ -1,11 +1,14 @@
 #pragma once
 #include "hmx.hpp"
+#include "kv.hpp"
+#define GHOST_HTP 1
 #include <algorithm>
 #include <math.h>
 #include <new>
 using namespace std;
-constexpr int D = 2304, V = 200058, B = 17, MAXT = 128, MB = 1 << 20;
-constexpr int STAGE = MB, EXPERT = 96 * MB, STATE = 352 * MB, GLOBAL = 592 * MB;
+constexpr int D = 2304, V = 200058, B = 17, MAXT = 8192, MB = 1 << 20;
+constexpr int STAGE = MB, EXPERT = 96 * MB, STATE = 352 * MB, CACHE = 392 * MB,
+              GLOBAL_SIZE = 1168 * MB;
 struct Tag {
   unsigned hash;
   Tag(const char *p) : hash(2166136261u) { append(p); }
@@ -134,13 +137,14 @@ struct Engine {
   uint8_t *vt, *base;
   Rotation emb, head;
   Frame frames[B];
-  State hist[48][MAXT];
-  float raw[V], taps[MAXT][4][D];
+  History hist[48];
+  int limit, committed;
+  float raw[V], taps[B][4][D];
   int pos, batch, visit;
   bool approximate = true;
   Pool *team;
   Engine(Context *c)
-      : f{c->base + GLOBAL}, vt(c->vtcm), base(c->base),
+      : f{c->base + (c->bytes - GLOBAL_SIZE)}, vt(c->vtcm), base(c->base),
         emb(f, "embed.Q", "embed.sg", 9, D), head(f, "head.Q", "head.sg", 9, D),
         pos(0), batch(0), visit(0) {
     team = &c->team;
@@ -191,7 +195,7 @@ struct Engine {
     int i = layer_id(), blocks = (i + 5) / 6;
     Layer l({base + STAGE}, i);
     bool loop = visit >= 18 && visit < 42;
-    State *h = hist[visit];
+    auto &h = hist[visit];
     for (int b = 0; b < batch; b++) {
       auto &a = frames[b];
       if (visit == 6)
@@ -286,7 +290,7 @@ struct Engine {
   int finish_layer(unsigned bytes) {
     int i = layer_id();
     Layer l({base + STAGE}, i);
-    auto h = hist[visit];
+    auto &h = hist[visit];
     auto ptr = base + EXPERT;
     for (int c = 0; c < 2; c++) {
       auto rates = l.m.get<unsigned>(c ? "dn.rates" : "gu.rates");
@@ -345,9 +349,9 @@ struct Engine {
       for (int j = 0; j < D; j++)
         a.cur[j] += a.y[j];
       if (i == 17)
-        copy_n(a.cur, D, taps[pos + b][(visit - 17) / 12]);
+        copy_n(a.cur, D, taps[b][(visit - 17) / 12]);
       if (visit == 47) {
-        auto x = taps[pos + b][3];
+        auto x = taps[b][3];
         residual(a, 4, f.get("side.final_input.query"), x);
         rms(x, D, f.get("side.norm.weight"));
       }
@@ -356,7 +360,7 @@ struct Engine {
     return 0;
   }
   int logits(int t, float *scores) {
-    auto x = taps[t][3];
+    auto x = taps[t - pos][3];
     alignas(128) float z[D];
     head.apply(x, z);
     const float *in = z;
@@ -381,7 +385,8 @@ struct Draft {
   Engine &model;
   struct KV {
     float key[1024], value[1024];
-  } cache[3][MAXT + 16];
+  };
+  KV *cache[3]{};
   float feature[D], rec[D];
   int length = 0;
   Draft(Engine &engine) : model(engine) {}
@@ -408,26 +413,45 @@ struct Draft {
   }
 #include "../graph/draft.inc"
 };
-static_assert(sizeof(Engine) + sizeof(Draft) < GLOBAL - STATE);
+static_assert(sizeof(Engine) + sizeof(Draft) < CACHE - STATE);
 static void invalidate(uint8_t *p, unsigned bytes) {
   for (unsigned i = 0; i < bytes; i += 32)
     asm volatile("dcinva(%0)" ::"r"(p + i) : "memory");
 }
 static int graph(Context *c, unsigned op) {
-  if (c->bytes < 1760u * MB)
+  if (c->bytes < CACHE + GLOBAL_SIZE)
     return AEE_EBADPARM;
   auto ctl = (int *)c->base;
   auto m = (Engine *)(c->base + STATE);
   auto draft = (Draft *)(m + 1);
   unsigned bytes = ctl[0];
   if (op == 3) {
-    if (bytes < 4096 || bytes > c->bytes - GLOBAL)
+    int n = ctl[33], kb = ctl[34], vb = ctl[35], use_draft = ctl[36];
+    if (n < 1 || n > MAXT || !kv::valid(kb) || !kv::valid(vb) ||
+        use_draft < 0 || use_draft > 1)
       return AEE_EBADPARM;
-    invalidate(c->base + GLOBAL, bytes);
+    unsigned need =
+        kv::Cache::total(n, kb, vb) + use_draft * 3 * n * sizeof(Draft::KV);
+    if (need > c->bytes - GLOBAL_SIZE - CACHE)
+      return AEE_ENOMEMORY;
+    if (bytes < 4096 || bytes > GLOBAL_SIZE)
+      return AEE_EBADPARM;
+    invalidate(c->base + (c->bytes - GLOBAL_SIZE), bytes);
     if (!c->team.live && !c->team.create())
       return AEE_EFAILED;
     new (m) Engine(c);
     new (draft) Draft(*m);
+    m->limit = n;
+    m->committed = 0;
+    auto cursor = c->base + CACHE;
+    for (int j = 0; j < 48; j++)
+      cursor += m->hist[j].cache.init(cursor, n, kb, vb, j % 6 == 5);
+    if (use_draft)
+      for (auto &bank : draft->cache) {
+        bank = (Draft::KV *)cursor;
+        cursor += n * sizeof(Draft::KV);
+      }
+    ctl[37] = need;
     c->ready = true;
     return 0;
   }
@@ -435,11 +459,15 @@ static int graph(Context *c, unsigned op) {
     return AEE_EBADPARM;
   if (op == 4) {
     int pos = ctl[1], n = ctl[2];
-    if (pos < 0 || n < 1 || n > B || pos > MAXT - n)
+    if (pos < 0 || n < 1 || n > B || pos > m->limit - n ||
+        (pos && pos != m->committed))
       return AEE_EBADPARM;
     invalidate(c->base + STAGE, n * D * 4);
     m->approximate = ctl[32] == 0;
+    if (pos == 0)
+      draft->length = 0;
     m->pos = pos;
+    m->committed = pos;
     m->batch = n;
     m->visit = 0;
     for (int b = 0; b < n; b++) {
@@ -458,28 +486,42 @@ static int graph(Context *c, unsigned op) {
   }
   if (op == 6 && m->visit < 48 && m->batch && bytes && bytes < STATE - EXPERT) {
     invalidate(c->base + EXPERT, bytes);
-    return m->finish_layer(bytes);
+    int rc = m->finish_layer(bytes);
+    if (!rc && m->visit == 48)
+      m->committed = m->pos + m->batch;
+    return rc;
   }
-  if (op == 9 && m->visit == 48 && m->f.find("draft.fuse_ch_weight")) {
+  // Restore a prefix of only the last batch. The local rings reserve 16
+  // rejected positions beyond their receptive field, so no copy is needed.
+  if (op == 13 && m->visit == 48) {
+    int keep = ctl[1];
+    if (keep <= m->pos || keep > m->committed)
+      return AEE_EBADPARM;
+    m->committed = keep;
+    draft->length = min(draft->length, keep);
+    return 0;
+  }
+  if (op == 9 && draft->cache[0] && m->visit == 48 &&
+      m->f.find("draft.fuse_ch_weight")) {
     int start = ctl[1], end = ctl[2];
-    if (start < 0 || start > draft->length || end <= start ||
-        end > m->pos + m->batch)
+    if (start < m->pos || start > draft->length || end <= start ||
+        end > m->committed)
       return AEE_EBADPARM;
     for (int j = start; j < end; j++)
-      draft->append(m->taps[j][0], j);
+      draft->append(m->taps[j - m->pos][0], j);
     return 0;
   }
   if (op == 10 && m->visit == 48 && draft->length > 0) {
     int id = ctl[1], depth = ctl[2];
     if (id < 0 || id >= V || depth < 0 || depth >= 16 ||
-        depth + draft->length >= MAXT)
+        depth + draft->length >= m->limit)
       return AEE_EBADPARM;
     invalidate(c->base + STAGE, 4 * D);
     ctl[3] = draft->step(id, depth);
     return 0;
   }
 
-  if (op == 7 && m->visit == 48 && ctl[1] >= 0 && ctl[1] < m->pos + m->batch) {
+  if (op == 7 && m->visit == 48 && ctl[1] >= m->pos && ctl[1] < m->committed) {
     ctl[3] = m->logits(ctl[1], (float *)(c->base + 4096));
     return 0;
   }

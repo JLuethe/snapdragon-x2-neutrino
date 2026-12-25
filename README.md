@@ -15,7 +15,7 @@ After [building and converting](npu/README.md#setup), try a raw completion.
 ./htp 'The capital of France is' -n 7 --draft 2
 ```
 
-This is a correctness prototype with a 128-token combined context limit. Generation takes seconds per token. The chat and server commands below use the separate CPU engine.
+[Ghostdrake-KV](npu/KV.md) defaults to 1,024 positions and FP16. Use `--context 8192 --kv balanced` for 8K INT8 storage. The long-context checks use synthetic histories. Generation takes seconds per token. The chat and server commands below use the separate CPU engine.
 
 ## CPU quick start
 

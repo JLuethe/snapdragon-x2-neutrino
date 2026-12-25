@@ -23,7 +23,7 @@
     }
     mv(l.s("self_attn.sink_proj.weight"), a.x[0], a.sink, 24, D);
   }
-  void keys(Layer &l, Frame &a, State *h, int t, bool full) {
+  void keys(Layer &l, Frame &a, History &h, int t, bool full) {
     correction(l, false, a.x[0], a.q);
     for (int j = 0; j < 2; j++) {
 
@@ -38,10 +38,14 @@
       clip(a.k + j * 128, 128, 22.627417f);
       rms(a.v + j * 128, 128);
     }
+#ifdef GHOST_HTP
+    h.cache.write(t, a.k, a.v);
+#else
     copy_n(a.k, 1024, h[t].k);
     copy_n(a.v, 1024, h[t].v);
+#endif
   }
-  void attention(Layer &l, Frame &a, State *h, int t) {
+  void attention(Layer &l, Frame &a, History &h, int t) {
     auto qs = l.s("self_attn.q_proj.norm.scale"),
          rs = l.s("self_attn.relative_position_bias.norm.scale"),
          rp = l.s("self_attn.relative_position_bias.proj");
@@ -49,6 +53,9 @@
       auto q = a.q + 128 * j, r = a.rel + 16 * j;
       clip(q, 128, 22.627417f, qs + j * 128);
       clip(r, 16, 8, rs + j * 16);
+#ifdef GHOST_HTP
+      h.cache.attend(t, j / 3, q, r, rp, a.sink[j]);
+#else
       float score[MAXT + 1];
       int offset = (j / 3) * 128;
       for (int lag = 0; lag <= t; lag++) {
@@ -63,6 +70,7 @@
       for (int lag = 0; lag <= t; lag++)
         for (int k = 0; k < 128; k++)
           q[k] += h[t - lag].v[offset + k] * score[lag];
+#endif
     }
     for (int j = 0; j < 3072; j++)
       a.q[j] *= sig(a.og[j]);

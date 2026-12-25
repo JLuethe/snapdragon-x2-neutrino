@@ -24,7 +24,7 @@ python convert.py --root "$GHOSTDRAKE_HOME" packed
 ./htp 'The capital of France is' --draft 2 -n 7
 ```
 
-The launcher accepts raw completions only. Default output is one token. Prompt plus output must fit 128 positions. Verification can batch a seed and up to 16 proposals. The CLI prints text on stdout and timing JSON on stderr after generation. Use `--verbose` to see intermediate progress. Use one session at a time. NPU sensor samples at or above 85°C stop the host between calls. This guard cannot interrupt a blocked driver call or detect every transient.
+The launcher accepts raw completions only. Default output is one token. Prompt plus output must fit `--context` (default 1,024, maximum 8,192). See [Ghostdrake-KV](KV.md) for precision options and memory limits. Verification can batch a seed and up to 16 proposals. The CLI prints text on stdout and timing JSON on stderr after generation. Use `--verbose` to see intermediate progress. Use one session at a time. NPU sensor samples at or above 85°C stop the host between calls. This guard cannot interrupt a blocked driver call or detect every transient.
 
 ## Evidence
 
@@ -47,7 +47,7 @@ The probe additionally requires the expanded INT8 file from `python convert.py i
 
 ## Transport and computation
 
-The [host](host.c) uses the [Dory MSM PRIME approach](https://github.com/JLuethe/X2-NVIDIA-Nemotron-Labs-Dory2.0/blob/main/kernels/msm-prime.patch). One 1,760 MiB allocation stays mapped across calls. Activation frames, convolution histories, attention keys and values and draft state live in DSP-managed regions of shared DRAM. The global region holds the head, codebook, draft and metadata. The NPU gets the selected embedding row from the host. The first 352 MiB hold the control block, logits and two staging areas. The 7.43 GB image is memory mapped on the host. It does not all fit in the DSP mapping.
+The [host](host.c) uses the [Dory MSM PRIME approach](https://github.com/JLuethe/X2-NVIDIA-Nemotron-Labs-Dory2.0/blob/main/kernels/msm-prime.patch). One shared allocation stays mapped across calls. The launcher sizes it for the requested cache and draft. The original benchmark uses 1,760 MiB. Activation frames, convolution histories, attention keys and values and draft state live in DSP-managed regions of shared DRAM. The global region holds the head, codebook, draft and metadata. The NPU gets the selected embedding row from the host. The first 352 MiB hold the control block, logits and two staging areas. The 7.43 GB image is memory mapped on the host. It does not all fit in the DSP mapping.
 
 The [DSP](dsp.cpp) acquired 4 MiB of VTCM on this machine. The [expert kernel](expert.hpp) uses a 256 KiB signed codebook. HVX byte lookups assemble circular 16-bit windows, then gather four coefficients per window. Six QuRT workers use disjoint scratch regions and distribute rows in groups of 32. The default path dynamically quantizes expert inputs and the vocabulary tail. The experimental matrix path scatters decoded coefficients directly into HMX tiles in VTCM. It computes gate and up together and applies the nonlinearities and rotated down projection in the same DSP call.
 
