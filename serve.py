@@ -10,7 +10,7 @@ from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 from session import Session, root
 
-MODEL_ID = "JLuethe/Neutrino-2-X2"
+MODEL_ID = "Jpluethe/Neutrino-2-X2"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -28,7 +28,11 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "object": "list",
                     "data": [
-                        {"id": MODEL_ID, "object": "model", "owned_by": "JLuethe"}
+                        {
+                            "id": MODEL_ID,
+                            "object": "model",
+                            "owned_by": MODEL_ID.split("/")[0],
+                        }
                     ],
                 }
             )
