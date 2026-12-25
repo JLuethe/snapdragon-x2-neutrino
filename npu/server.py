@@ -87,6 +87,19 @@ class Handler(BaseHTTPRequestHandler):
             g = self.server.engine
             tok = g.model.tok
             ids = tok.encode(prompt, add_special_tokens=False).ids
+            prefix = 0
+            if self.server.cache_system and chat and messages[0]["role"] == "system":
+                system = self.server.template.render(
+                    messages=messages[:1],
+                    enable_thinking=False,
+                    reasoning_effort="none",
+                    add_generation_prompt=False,
+                )
+                sys_ids = tok.encode(system, add_special_tokens=False).ids
+                for x, y in zip(sys_ids, ids[:-1], strict=False):
+                    if x != y or prefix >= 1024:
+                        break
+                    prefix += 1
             count = req.get("max_completion_tokens", req.get("max_tokens", 16))
             stream = req.get("stream", False)
             if (
@@ -133,6 +146,8 @@ class Handler(BaseHTTPRequestHandler):
                 ids,
                 count,
                 self.server.depth,
+                tree=self.server.tree,
+                prefix=prefix,
                 adaptive=self.server.adaptive,
                 emit=emit if stream else None,
             )
@@ -178,7 +193,11 @@ def main():
     ap.add_argument("--draft", type=int, choices=range(17), default=0)
     ap.add_argument("--adaptive", action="store_true")
     ap.add_argument("--draft-int8", action="store_true")
+    ap.add_argument("--cache-system", action="store_true")
+    ap.add_argument("--tree", action="store_true")
     a = ap.parse_args()
+    if a.tree and a.draft != 1:
+        ap.error("--tree requires --draft 1")
     layout = Layout(a.context, a.kv, bool(a.draft), a.draft_int8)
     template = (
         (root / "chat_template.jinja")
@@ -194,6 +213,8 @@ def main():
         if a.draft and not eng.model.file.draft:
             raise ValueError("missing draft image")
         srv.engine = eng
+        srv.cache_system = a.cache_system
+        srv.tree = a.tree
         srv.depth = a.draft
         srv.adaptive = a.adaptive
         srv.template = ImmutableSandboxedEnvironment().from_string(template)

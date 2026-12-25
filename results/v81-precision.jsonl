@@ -1,0 +1,20 @@
+{"table": "table.exp", "minimum": -127, "maximum": 127, "unique": 64416, "bytes": 262144}
+{"table": "table.vocab", "minimum": -127, "maximum": 127, "unique": 64416, "bytes": 262144}
+{"family": "dense", "bits": 8, "group": 32, "matrices": 144, "sampled_rows": 18432, "original_bytes": 1288175616, "candidate_bytes": 684343296, "relative_l2": 0.004623710071500841}
+{"family": "dense", "bits": 8, "group": 64, "matrices": 144, "sampled_rows": 18432, "original_bytes": 1288175616, "candidate_bytes": 664215552, "relative_l2": 0.005183715236338507}
+{"family": "dense", "bits": 8, "group": 128, "matrices": 144, "sampled_rows": 18432, "original_bytes": 1288175616, "candidate_bytes": 654151680, "relative_l2": 0.005659808189921144}
+{"family": "vocab", "bits": 4, "group": 32, "matrices": 3, "sampled_rows": 384, "original_bytes": 687292416, "candidate_bytes": 259200000, "relative_l2": 0.09746700258282028}
+{"family": "vocab", "bits": 4, "group": 64, "matrices": 3, "sampled_rows": 384, "original_bytes": 687292416, "candidate_bytes": 244800000, "relative_l2": 0.10559164609687549}
+{"family": "vocab", "bits": 4, "group": 128, "matrices": 3, "sampled_rows": 384, "original_bytes": 687292416, "candidate_bytes": 237600000, "relative_l2": 0.11194329442740966}
+{"synthetic_outliers": false, "group": 32, "exceptions": false, "bytes_per_head": 72.0, "relative_l2": 0.0970149114727974}
+{"synthetic_outliers": false, "group": 32, "exceptions": true, "bytes_per_head": 84.0, "relative_l2": 0.07957291603088379}
+{"synthetic_outliers": false, "group": 64, "exceptions": false, "bytes_per_head": 68.0, "relative_l2": 0.10770153999328613}
+{"synthetic_outliers": false, "group": 64, "exceptions": true, "bytes_per_head": 74.0, "relative_l2": 0.09209777414798737}
+{"synthetic_outliers": false, "group": 128, "exceptions": false, "bytes_per_head": 66.0, "relative_l2": 0.11751841753721237}
+{"synthetic_outliers": false, "group": 128, "exceptions": true, "bytes_per_head": 69.0, "relative_l2": 0.10314270108938217}
+{"synthetic_outliers": true, "group": 32, "exceptions": false, "bytes_per_head": 72.0, "relative_l2": 0.16631600260734558}
+{"synthetic_outliers": true, "group": 32, "exceptions": true, "bytes_per_head": 84.0, "relative_l2": 0.04799756407737732}
+{"synthetic_outliers": true, "group": 64, "exceptions": false, "bytes_per_head": 68.0, "relative_l2": 0.23110631108283997}
+{"synthetic_outliers": true, "group": 64, "exceptions": true, "bytes_per_head": 74.0, "relative_l2": 0.05691571161150932}
+{"synthetic_outliers": true, "group": 128, "exceptions": false, "bytes_per_head": 66.0, "relative_l2": 0.3226594924926758}
+{"synthetic_outliers": true, "group": 128, "exceptions": true, "bytes_per_head": 69.0, "relative_l2": 0.06652176380157471}

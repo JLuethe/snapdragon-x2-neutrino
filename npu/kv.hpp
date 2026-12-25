@@ -119,19 +119,35 @@ struct Plane {
     data = p;
     scales = (float *)(p + n * 128 * b);
   }
-  void put(int slot, int head, const float *x) {
+  void put(int slot, int head, const float *x) const {
     int i = 8 * slot + head;
     Head a;
     a.load(x);
     a.encode(data + i * 16 * bits, bits, bits < 16 ? scales + i : nullptr);
+  }
+  void move_slot(int dst, int src) const {
+    int stride = 128 * bits;
+    memcpy(data + dst * stride, data + src * stride, stride);
+    if (bits < 16)
+      memcpy(scales + dst * 8, scales + src * 8, 8 * sizeof(float));
   }
   void get(int slot, int head, Head &a) const {
     int i = 8 * slot + head;
     a.decode(data + i * 16 * bits, bits, bits < 16 ? scales + i : nullptr);
   }
 };
-struct Cache {
+constexpr int PageSize = 4096, MaxPages = 32;
+struct Page {
   Plane k, v;
+  void bind(uint8_t *p, int slots, int kb, int vb) {
+    k.init(p, slots, kb);
+    v.init(p + Plane::size(slots, kb), slots, vb);
+  }
+};
+struct Cache : Page {
+  Page *extra;
+  Page recent;
+  int keep;
   int slots;
   bool full;
   static int size(int n, int kb, int vb) {
@@ -143,23 +159,70 @@ struct Cache {
   int init(uint8_t *p, int n, int kb, int vb, bool global) {
     full = global;
     slots = full ? n : std::min(n, Window + Extra);
-    k.init(p, slots, kb);
-    v.init(p + Plane::size(slots, kb), slots, vb);
+    extra = nullptr;
+    keep = 0;
+    bind(p, slots, kb, vb);
     return size(slots, kb, vb);
   }
+  // Only full histories can grow. Existing offsets never change.
+  void extend(Page *directory, uint8_t *p) {
+    extra = directory;
+    extra[slots / PageSize - 1].bind(p, PageSize, k.bits, v.bits);
+    slots += PageSize;
+  }
+  const Page &page(int &slot) const {
+    if (extra && slot >= PageSize) {
+      int i = slot / PageSize - 1;
+      slot %= PageSize;
+      return extra[i];
+    }
+    return *this;
+  }
+  // A second ring preserves the latest vectors before integer rounding.
+  // Extra positions protect earlier queries in a speculative batch.
+  void preserve(uint8_t *p, int n) {
+    keep = n;
+    recent.bind(p, n + Extra, 16, 16);
+  }
+  const Page &read(int pos, int lag, int &slot) const {
+    if (lag < keep) {
+      slot = (pos - lag) % (keep + Extra);
+      return recent;
+    }
+    slot = (pos - lag) % slots;
+    return page(slot);
+  }
   void write(int pos, const float *keys, const float *values) {
+    int slot = pos % slots;
+    auto &target = page(slot);
     for (int j = 0; j < 8; j++) {
-      k.put(pos % slots, j, keys + j * 128);
-      v.put(pos % slots, j, values + j * 128);
+      target.k.put(slot, j, keys + j * 128);
+      target.v.put(slot, j, values + j * 128);
+      if (keep) {
+        int t = pos % (keep + Extra);
+        recent.k.put(t, j, keys + j * 128);
+        recent.v.put(t, j, values + j * 128);
+      }
+    }
+  }
+  // A width-two verification batch uses contiguous non-paged storage.
+  void promote(int t) {
+    k.move_slot((t - 1) % slots, t % slots);
+    v.move_slot((t - 1) % slots, t % slots);
+    if (keep) {
+      int n = keep + Extra;
+      recent.k.move_slot((t - 1) % n, t % n);
+      recent.v.move_slot((t - 1) % n, t % n);
     }
   }
   // Blockwise online softmax. Include the learned sink once with zero value.
   // No sequence-sized score vector or expanded KV matrix is allocated.
   void attend(int pos, int head, float *query, const float *rel,
-              const float *bias, float sink) const {
-    int length = full ? pos + 1 : std::min(Window, pos + 1);
-    float tau = rel && full && pos >= 8192
-                    ? 1.f + 0.1f * logf((pos + 1) / 8192.f)
+              const float *bias, float sink, bool sibling = false) const {
+    int logical = pos - int(sibling);
+    int length = full ? logical + 1 : std::min(Window, logical + 1);
+    float tau = rel && full && logical >= 8192
+                    ? 1.f + 0.1f * logf((logical + 1) / 8192.f)
                     : 1.f;
     Head q, sum;
     q.load(query);
@@ -171,7 +234,9 @@ struct Cache {
       float logits[32], peak = maxscore;
       for (int l = start; l < end; l++) {
         Head key;
-        k.get((pos - l) % slots, head, key);
+        int slot;
+        auto &src = read(l ? logical : pos, l, slot);
+        src.k.get(slot, head, key);
         float s = key.product(q) / sqrtf(128.f);
         if (rel && l < Window)
           for (int i = 0; i < 16; i++)
@@ -188,7 +253,9 @@ struct Cache {
         float p = expf(logits[l - start] - peak);
         z += p;
         Head value;
-        v.get((pos - l) % slots, head, value);
+        int slot;
+        auto &src = read(l ? logical : pos, l, slot);
+        src.v.get(slot, head, value);
         for (int j = 0; j < 4; j++)
           sum.x[j] = add(sum.x[j], mul(value.x[j], scalar(p)));
       }

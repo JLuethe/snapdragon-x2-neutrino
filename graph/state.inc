@@ -8,6 +8,7 @@ struct State {
 struct History {
   State ring[kv::History];
   kv::Cache cache;
+  int sibling = -1;
   State &operator[](int pos) { return ring[pos % kv::History]; }
 };
 #else
@@ -63,8 +64,13 @@ inline void control(const Layer &l, int idx, const float *msg, float *x) {
 inline void conv(History &history, int pos, float *x, int n, float *saved,
                  const float *w, const float *dyn = nullptr) {
   copy_n(x, n, saved);
-  for (int lag = 0; lag <= min(3, pos); lag++) {
-    const State &prior = history[pos - lag];
+#ifdef GHOST_HTP
+  const int skip = pos == history.sibling;
+#else
+  constexpr int skip = 0;
+#endif
+  for (int lag = 0; lag <= min(3, pos - skip); lag++) {
+    const State &prior = history[pos - lag - (lag ? skip : 0)];
     auto prev = saved == history[pos].kc     ? prior.kc
                 : saved == history[pos].vc   ? prior.vc
                 : saved == history[pos].post ? prior.post

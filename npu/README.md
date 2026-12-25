@@ -1,6 +1,6 @@
 # Ghostdrake on Hexagon v81
 
-[40-task work log](TASKS.md) · [Evidence checker](report_htp.py)
+[NPU benchmarks and server](V81.md) · [Tasks 184–303](ROADMAP.md) · [Earlier work](TASKS.md) · [Evidence checker](report_htp.py)
 
 This experimental backend runs Neutrino-2 on the Snapdragon X2 CDSP under ARM64 Linux. It uses the model's original packed expert streams. The target graph and optional EAGLE-3 graph execute inside a custom FastRPC skeleton. The host tokenizes, selects weight slices by ID, stages them in shared memory, drives the loop and compares predictions. There is no CPU tensor fallback.
 
@@ -24,7 +24,7 @@ python convert.py --root "$GHOSTDRAKE_HOME" packed
 ./htp 'The capital of France is' --draft 2 -n 7
 ```
 
-The launcher accepts raw completions only. Default output is one token. Prompt plus output must fit `--context` (default 1,024, maximum 8,192). See [Ghostdrake-KV](KV.md) for precision options and memory limits. Verification can batch a seed and up to 16 proposals. The CLI prints text on stdout and timing JSON on stderr after generation. Use `--verbose` to see intermediate progress. Use one session at a time. NPU sensor samples at or above 85°C stop the host between calls. This guard cannot interrupt a blocked driver call or detect every transient.
+The default launcher accepts raw completions. Use `./htp serve` for chat. Default output is one token. Prompt plus output must fit `--context` (default 1,024, maximum 8,192 without experimental paging). See [Ghostdrake-KV](KV.md) for precision options and memory limits. Verification can batch a seed and up to 16 proposals. The CLI prints text on stdout and timing JSON on stderr after generation. Use `--verbose` to see intermediate progress. Use one session at a time. NPU sensor samples at or above 85°C stop the host between calls. This guard cannot interrupt a blocked driver call or detect every transient.
 
 ## Evidence
 

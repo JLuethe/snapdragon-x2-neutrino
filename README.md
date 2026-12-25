@@ -21,7 +21,7 @@ After [building and converting](npu/README.md#setup), try a raw completion.
 ./htp 'The capital of France is' -n 7 --draft 2
 ```
 
-[Ghostdrake-KV](npu/KV.md) defaults to 1,024 positions and FP16. Use `--context 8192 --kv balanced` for 8K INT8 storage. The long-context checks use synthetic histories. Generation takes seconds per token. The chat and server commands below use the separate CPU engine.
+[Ghostdrake-KV](npu/KV.md) defaults to 1,024 positions and FP16. Use `--context 8192 --kv balanced` for 8K INT8 storage. The long-context checks use synthetic histories. Generation takes seconds per token. Use [the NPU server](npu/V81.md) for streaming chat on Hexagon. The `./fast` commands below use the CPU engine. See [tasks 184–303](npu/ROADMAP.md) for measurements and open experiments.
 
 ## CPU quick start
 

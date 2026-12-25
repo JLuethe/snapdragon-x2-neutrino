@@ -20,6 +20,8 @@ FIELDS = [
     "expert_invalidate",
     "experts",
     "host_interval",
+    "attention_cycles",
+    "expert_cycles",
 ]
 
 

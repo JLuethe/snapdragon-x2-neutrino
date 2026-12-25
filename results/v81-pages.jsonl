@@ -1,0 +1,4 @@
+{"slots":16384,"checked_boundaries":8,"uniform_output":4}
+{"slots":32768,"checked_boundaries":16,"uniform_output":8}
+{"slots":65536,"checked_boundaries":32,"uniform_output":16}
+{"slots":131072,"checked_boundaries":64,"uniform_output":32}

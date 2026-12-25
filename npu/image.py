@@ -104,9 +104,20 @@ def convert():
 
 
 class Image:
-    def __init__(self):
-        self.data = np.memmap(path, mode="r", dtype="u1")
+    def __init__(self, filename=None):
+        from directory import START, decode
+
+        self.data = np.memmap(
+            filename or os.getenv("GHOSTDRAKE_HTP_IMAGE", path), mode="r", dtype="u1"
+        )
         magic, n = struct.unpack("<8sI", self.data[:12])
+        if magic == b"GHOSTHT2":
+            self.version = 2
+            self.start = START
+            self.segments, self.draft = decode(self.data)
+            return
+        self.version = 1
+        self.start = M
         if magic != b"GHOSTHT1" or n > M - 12:
             raise ValueError("bad HTP file")
         meta = json.loads(self.data[12 : 12 + n].tobytes())
@@ -117,7 +128,7 @@ class Image:
 
     def __getitem__(self, name):
         off, n = self.segments[name]
-        if off % 128 or off < M or n <= 0 or off + n > len(self.data):
+        if off % 128 or off < self.start or n <= 0 or off + n > len(self.data):
             raise ValueError(name)
         return self.data[off : off + n]
 

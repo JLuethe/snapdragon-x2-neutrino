@@ -55,3 +55,58 @@ static int metrics(Context *c) {
   }
   return 0;
 }
+
+// Compare the same work alone and together. The two units use disjoint
+// scratch regions. Timings include dispatch and waiting for all workers.
+static int concurrency(Context *c) {
+  if (c->ready)
+    return AEE_EBADPARM;
+  if (!c->team.live && !c->team.create())
+    return AEE_EFAILED;
+  auto vt = c->vtcm;
+  auto output = (unsigned *)c->base;
+  memset(vt, 1, 256 * 1024);
+  memset(vt + 544 * 1024, 0, 192 * 1024);
+  memset(vt + 1152 * 1024, 0, 192 * 1024);
+  auto vector = [](void *arg, int id) {
+    auto p = (HVX_Vector *)((uint8_t *)arg + id * 32768);
+    HVX_Vector v = Q6_V_vzero();
+    for (int j = 0; j < 256; j++) {
+      asm volatile("" ::: "memory");
+      for (int k = 0; k < 256; k++)
+        v = Q6_Vw_vadd_VwVw(v, Q6_Vw_vrmpy_VbVb(p[k], p[k]));
+    }
+    p[0] = v;
+  };
+  auto matrix = [&]() {
+    for (int i = 0; i < 512; i++)
+      hmx_multiply(vt, 2304);
+  };
+  auto start = HAP_perf_get_time_us();
+  c->team.run(vector, vt);
+  auto a = HAP_perf_get_time_us();
+  matrix();
+  auto b = HAP_perf_get_time_us();
+  c->team.dispatch(vector, vt);
+  matrix();
+  c->team.wait();
+  auto end = HAP_perf_get_time_us();
+  output[0] = a - start;
+  output[1] = b - a;
+  output[2] = end - b;
+  // Unsigned activation by signed weight. 64x32 output, K=1024.
+  // Time accumulator issue only, without output scaling or conversion.
+  auto x = vt + 544 * 1024, w = vt + 1152 * 1024;
+  start = HAP_perf_get_time_us();
+  for (int i = 0; i < 4096; i++) {
+    asm volatile("mxclracc" ::: "memory");
+    asm volatile(
+        "{ activation.ub = mxmem(%0,%1):deep\n weight.b = mxmem(%2,%3) }" ::"r"(
+            x),
+        "r"(65535), "r"(w), "r"(32767)
+        : "memory");
+  }
+  asm volatile("mxclracc" ::: "memory");
+  output[3] = HAP_perf_get_time_us() - start;
+  return 0;
+}

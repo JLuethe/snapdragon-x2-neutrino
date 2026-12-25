@@ -32,6 +32,8 @@ FIELDS = [
 
 class Native:
     def __init__(self, model):
+        if model.layout.paged:
+            raise ValueError("paged mode requires the raw launcher")
         self.model = model
         self.callback = event(self.receive)
         self.table = np.zeros((24 * 257 + 4, 2), dtype=np.uint64)
@@ -45,6 +47,8 @@ class Native:
                 register(i * 257, str(i))
             if i not in model.packed:
                 for j in range(256):
+                    if (i, j % 128) in model.hot:
+                        continue
                     register(
                         i * 257 + j + 1,
                         f"L{i:02}.{'dn' if j >= 128 else 'gu'}{j % 128}",
@@ -75,7 +79,17 @@ class Native:
             self.error = e
             return 1
 
-    def generate(self, ids, count, depth=0, batch=17, adaptive=False, emit=None):
+    def generate(
+        self,
+        ids,
+        count,
+        depth=0,
+        batch=17,
+        adaptive=False,
+        emit=None,
+        prefix=0,
+        tree=False,
+    ):
         if self.busy or not self.handle or not self.model.s.addr:
             raise RuntimeError("runtime unavailable")
         if (
@@ -86,6 +100,14 @@ class Native:
             or any(not 0 <= x < 200058 for x in ids)
         ):
             raise ValueError("invalid request")
+        if not 0 <= prefix < min(1025, len(ids)) or (
+            prefix and self.model.layout.recent
+        ):
+            raise ValueError("invalid prefix checkpoint")
+        if tree and depth != 1:
+            raise ValueError("two-child verification requires depth one")
+        self.model.ctl[55] = tree
+        self.model.ctl[51] = prefix
         self.tokens = []
         self.emit = emit
         self.error = None

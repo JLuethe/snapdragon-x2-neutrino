@@ -123,6 +123,8 @@ extern "C" AEEResult ghosthtp_attach(remote_handle64 h, int32 fd, uint32 bytes,
 }
 #include "metrics.hpp"
 static int compute(Context *c, unsigned op, unsigned bytes) {
+  if (op == 26)
+    return concurrency(c);
   if (op == 15)
     return metrics(c);
   if (op == 16) {

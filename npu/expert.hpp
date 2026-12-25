@@ -31,8 +31,11 @@ struct Plan {
     }
   }
 };
-static void unpack(const uint8_t *p, int rate, int n, uint8_t *vt,
-                   int8_t *out) {
+template <int R>
+static inline void unpack_kernel(const uint8_t *p, int rate, int n, uint8_t *vt,
+                                 int8_t *out) {
+  if constexpr (R != 0)
+    rate = R;
   auto &a = ((Plan *)(vt + 384 * 1024))[rate - 4];
   // Matrices in the staging arena have at least 128 bytes of read padding.
   for (int i = 0; i < n / 128; i++) {
@@ -43,10 +46,14 @@ static void unpack(const uint8_t *p, int rate, int n, uint8_t *vt,
       window =
           Q6_Vb_vlut32or_VbVbVbI(window, *(HVX_Vector *)a.masks[i][j], lut, 0);
     }
-    auto idx = Q6_Vw_vlsr_VwVw(window, *(HVX_Vector *)a.last);
+    auto idx = R == 8 ? window : Q6_Vw_vlsr_VwVw(window, *(HVX_Vector *)a.last);
     auto off = Q6_V_vand_VV(Q6_Vw_vasl_VwR(idx, 2), Q6_V_vsplat_R(262140));
     Q6_vgather_ARMVw((HVX_Vector *)(out + 128 * i), (uintptr_t)vt, 262143, off);
   }
+}
+static void unpack(const uint8_t *p, int rate, int n, uint8_t *vt,
+                   int8_t *out) {
+  unpack_kernel<0>(p, rate, n, vt, out);
 }
 static int idot(const int8_t *w, const int8_t *x, int n) {
   HVX_Vector sum = Q6_V_vzero();

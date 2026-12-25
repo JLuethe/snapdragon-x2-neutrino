@@ -51,14 +51,20 @@ struct Pool {
     }
     return true;
   }
-  void run(Job fn, void *arg) {
+  void dispatch(Job fn, void *arg) {
     for (auto &w : workers) {
       w.arg = arg;
       w.job = fn;
       qurt_sem_up(&w.start);
     }
+  }
+  void wait() {
     for (auto &w : workers)
       qurt_sem_down(&w.done);
+  }
+  void run(Job fn, void *arg) {
+    dispatch(fn, arg);
+    wait();
   }
   void stop() {
     while (live) {

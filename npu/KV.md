@@ -2,6 +2,8 @@
 
 The Neutrino-2 target uses a separate attention cache on each of its 48 visits. The CLI defaults to FP16 at 1,024 positions. For 8K with EAGLE, start with balanced. Compact sacrifices more precision to save another 52 MiB.
 
+For experimental paging, recent FP16 history and INT8 draft storage, see [v81 experiments](V81.md).
+
 After [setup](README.md#setup), rebuild the DSP library. The model image is unchanged.
 
 ```sh

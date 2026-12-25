@@ -3,13 +3,14 @@
 // 32x32 FP16 tiles. Two adjacent rows interleave in each activation vector.
 // Weights alternate adjacent K values, with all 32 output channels in a vector.
 using Half = __fp16;
-static void hmx_multiply(uint8_t *vt, int n) {
+static void hmx_multiply(uint8_t *vt, int n, int bank = 0) {
   auto bias = (uint32_t *)(vt + 512 * 1024);
   for (int i = 0; i < 32; i++) {
     bias[i] = 0x3c00;
     bias[32 + i] = 0;
   }
-  auto x = vt + 544 * 1024, w = vt + 1152 * 1024, y = vt + 1792 * 1024;
+  auto x = vt + 544 * 1024, w = vt + (1152 + 320 * bank) * 1024,
+       y = vt + 1792 * 1024;
   asm volatile("bias = mxmem2(%0)" ::"r"(bias) : "memory");
   asm volatile("mxclracc.hf" ::: "memory");
   for (int j = 0; j < n * 64; j += 65536) {

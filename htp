@@ -5,13 +5,21 @@ root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
 py="$root/venv/bin/python"
 case "${1:-}" in
   build) exec ./npu/build.sh ;;
+  host-test) mkdir -p npu/build; c++ -std=c++17 -pthread -O2 -Wall -Wextra npu/runtime_test.cpp -o npu/build/test-runtime; exec npu/build/test-runtime ;;
   serve) shift; exec "$py" npu/server.py "$@" ;;
   native-check) exec "$py" npu/native_v81.py ;;
+  verify) exec "$py" npu/verify_v81.py ;;
+  hot-check) exec "$py" npu/hot_check.py ;;
   metrics) exec "$py" npu/metrics.py ;;
+  concurrent) exec "$py" npu/concurrent.py ;;
+  precision) OPENBLAS_NUM_THREADS=1 exec "$py" npu/precision.py ;;
   profile) exec "$py" npu/profile_v81.py ;;
   long) shift; exec "$py" npu/long_v81.py "$@" ;;
+  progress) shift; exec "$py" npu/progress.py "$@" ;;
+  pages-check) exec "$py" npu/pages_check.py ;;
   sweep) shift; exec "$py" npu/sweep.py "$@" ;;
   convert) exec "$py" npu/image.py ;;
+  repack) exec "$py" npu/repack.py ;;
   kv-check) OPENBLAS_NUM_THREADS=1 exec "$py" npu/kv_check.py ;;
   kv-stress) exec "$py" npu/kv_stress.py ;;
   kv-smoke) exec "$py" npu/kv_smoke.py ;;

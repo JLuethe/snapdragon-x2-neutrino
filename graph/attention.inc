@@ -54,7 +54,7 @@
       clip(q, 128, 22.627417f, qs + j * 128);
       clip(r, 16, 8, rs + j * 16);
 #ifdef GHOST_HTP
-      h.cache.attend(t, j / 3, q, r, rp, a.sink[j]);
+      h.cache.attend(t, j / 3, q, r, rp, a.sink[j], t == h.sibling);
 #else
       float score[MAXT + 1];
       int offset = (j / 3) * 128;

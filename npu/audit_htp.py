@@ -7,13 +7,15 @@ import numpy as np
 from image import Image, key, root
 
 
-def audit():
+def audit(filename=None):
     src = np.memmap(root / "neutrino-x2-packed.x2", mode="r", dtype="u1")
     entries = json.loads(src[12 : 4 << 20].tobytes().rstrip(b"\0"))["entries"]
-    h = Image()
+    h = Image(filename)
     checks = tiles = experts = 0
     chunks = {}
     for name, (offset, n, typ, shape) in entries.items():
+        if h.version == 2 and name == "table.vocab":
+            continue
         if name in h.segments:
             raw = h[name]
             experts += int(name.startswith("L"))
@@ -52,6 +54,7 @@ def audit():
     print(
         json.dumps(
             {
+                "version": h.version,
                 "entries": checks,
                 "hmx_matrices": tiles,
                 "packed_experts": experts,

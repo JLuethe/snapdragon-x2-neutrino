@@ -5,17 +5,18 @@ import json
 import struct
 import sys
 import time
+from collections import Counter
 
 import numpy as np
 from cache_layout import MODES, Layout
 from image import Image, M, key
 from resident import pin
-from session_htp import HTP
+from session_htp import HTP, attach
 from tokenizers import Tokenizer
 
 
 class Ghost:
-    def __init__(self, s, hmx_experts=False, layout=None, resident=0):
+    def __init__(self, s, hmx_experts=False, layout=None, resident=0, dma=False):
         layout = layout or Layout()
         self.layout = layout
         if len(s.buf) < layout.mib * M:
@@ -26,6 +27,7 @@ class Ghost:
             self.file["tokenizer"].tobytes().decode()
         ).compile()
         self.ctl = s.buf[:4096].view("i4")
+        self.ctl[54] = 0
         self.ctl[44] = 0
         self.ctl[32] = int(hmx_experts)
         self.trace = []
@@ -46,18 +48,29 @@ class Ghost:
         self.tier = field("embed.tier_of_tok", "u1")
         self.row = field("embed.row_of_tok", "u4")
         self.ctl[33:37] = [
-            layout.context,
+            layout.initial,
             *MODES[layout.mode],
             (2 if layout.draft_int8 and layout.draft else int(layout.draft)),
         ]
+        self.ctl[46:49] = [layout.context, *layout.global_bits]
+        self.ctl[50] = layout.recent
+        self.capacity = layout.initial
+        if layout.paged and resident:
+            raise ValueError("paged mode reserves extra banks for KV")
         self.send(len(s.buf) - 1168 * M, global_data)
         self.call(3, len(global_data))
         if self.ctl[37] != layout.size:
             raise RuntimeError("cache layout mismatch, rebuild ./htp build")
 
         self.dense, self.packed = set(), set()
+        self.hot = set()
+        self.routes = Counter()
+        self.bank_count = 0
         self.visits = []
         self.pinned = pin(self, resident) if resident else 0
+        self.dma = dma
+        if dma:
+            self.call(24, 0)
 
     def send(self, off, data):
         if not self.s.addr:
@@ -84,6 +97,18 @@ class Ghost:
             raise ValueError("bad embedding")
         self.send(M + 9216 * b, data)
 
+    def grow(self, end):
+        while self.capacity < end:
+            self.s.check()
+            bank = attach(self.s, self.layout.page_bytes)
+            if bank is None:
+                raise MemoryError("CDSP could not map the next KV page")
+            self.ctl[1] = self.capacity // 4096 - 1
+            self.call(20, 0)
+            self.capacity += 4096
+            if self.ctl[49] != self.capacity:
+                raise RuntimeError("KV page registration failed")
+
     def forward(self, ids, pos=None, verbose=False):
         if pos is None:
             pos = self.pos
@@ -95,6 +120,7 @@ class Ghost:
             raise ValueError("context limit")
         if not self.s.addr:
             raise RuntimeError("session closed")
+        self.grow(pos + len(ids))
         self.ctl[1:3] = [pos, len(ids)]
         self.ctl[4 : 4 + len(ids)] = ids
         for b, t in enumerate(ids):
@@ -115,13 +141,17 @@ class Ghost:
                     self.send(M, data)
                 self.call(5, dense)
             inval, attention = map(int, self.ctl[42:44])
+            cycles = int(self.ctl[57]) & 0xFFFFFFFF
             experts = sorted(set(self.ctl[64 : 64 + 8 * len(ids)].tolist()))
             if not 8 <= len(experts) <= 128 or min(experts) < 0 or max(experts) >= 128:
                 raise RuntimeError("invalid routes")
             at = 96 * M
             if i not in self.packed:
+                self.routes.update((i, e) for e in experts)
                 for kind in ["gu", "dn"]:
                     for e in experts:
+                        if (i, e) in self.hot:
+                            continue
                         data = self.file[f"L{i:02}.{kind}{e}"]
                         if at + len(data) >= 352 * M:
                             raise ValueError("oversized expert set")
@@ -142,6 +172,8 @@ class Ghost:
                     int(self.ctl[40]),
                     int(self.ctl[41]),
                     (time.perf_counter_ns() - start) / 1000,
+                    cycles,
+                    int(self.ctl[56]) & 0xFFFFFFFF,
                 ]
             )
             if verbose and (v < 3 or v % 6 == 5):
@@ -246,13 +278,15 @@ class Ghost:
             rec["dsp_us"] += dsp
             rec["rpc_us"] += wall
         stats = {
+            "dma": self.dma,
             "pinned_bytes": self.pinned,
             "draft_int8": self.layout.draft and self.layout.draft_int8,
             "dense_layers": len(self.dense),
             "expert_layers": len(self.packed),
             "context": self.layout.context,
             "kv": self.layout.mode,
-            "target_kv_bytes": self.layout.target,
+            "global_kv": self.layout.global_mode or self.layout.mode,
+            "target_kv_bytes": self.layout.storage(self.capacity),
             "depth": depth,
             "prompt": len(ids),
             "tokens": len(out),
@@ -283,13 +317,25 @@ if __name__ == "__main__":
         "--resident", type=int, default=0, help="extra MiB for persistent weights"
     )
     ap.add_argument("--draft-int8", action="store_true")
+    ap.add_argument("--paged", action="store_true")
+    ap.add_argument("--global-kv", choices=MODES)
+    ap.add_argument("--recent-fp16", type=int, default=0)
+    ap.add_argument("--dma", action="store_true")
     args = ap.parse_args()
     try:
-        layout = Layout(args.context, args.kv, bool(args.draft), args.draft_int8)
+        layout = Layout(
+            args.context,
+            args.kv,
+            bool(args.draft),
+            args.draft_int8,
+            args.paged,
+            args.global_kv,
+            args.recent_fp16,
+        )
     except ValueError as e:
         ap.error(str(e))
     with HTP(layout.mib) as s:
-        m = Ghost(s, args.hmx_experts, layout, args.resident)
+        m = Ghost(s, args.hmx_experts, layout, args.resident, args.dma)
         ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
         out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
         print(m.tok.decode(out, skip_special_tokens=True))

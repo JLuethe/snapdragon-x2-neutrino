@@ -1,6 +1,7 @@
 #pragma once
 #include "hmx.hpp"
 #include "kv.hpp"
+#include "transfer.hpp"
 #define GHOST_HTP 1
 #include <algorithm>
 #include <math.h>
@@ -110,7 +111,14 @@ struct Layer {
 };
 #include "../graph/state.inc"
 static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
-                  int rows, int n, int batch, bool reuse = false) {
+                  int rows, int n, int batch, bool reuse = false,
+                  bool dma = false) {
+  // A 32-row FP16 tile occupies 64*n bytes. The two banks end at
+  // the output tile. Larger matrices use the whole 640 KiB scratch area.
+  dma = dma && n <= 5120;
+  Transfer transfer;
+  if (dma)
+    transfer.start(vt + 1152 * 1024, w, n * 64);
   auto a = (Half *)(vt + 544 * 1024);
   auto y = (Half *)(vt + 1792 * 1024);
   if (!reuse) {
@@ -120,15 +128,23 @@ static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
         a[k / 32 * 1024 + b / 2 * 64 + 2 * (k % 32) + b % 2] = in[b][k];
   }
   for (int j = 0; j < rows; j += 32) {
-    auto dest = (HVX_Vector *)(vt + 1152 * 1024);
-    auto src = (const HVX_Vector *)(w + j * n);
-    for (int v = 0; v < n / 2; v += 4) {
-      dest[v] = src[v];
-      dest[v + 1] = src[v + 1];
-      dest[v + 2] = src[v + 2];
-      dest[v + 3] = src[v + 3];
+    int bank = dma ? (j / 32) % 2 : 0;
+    if (dma) {
+      transfer.wait();
+      if (j + 32 < rows)
+        transfer.start(vt + (1152 + 320 * (1 - bank)) * 1024, w + (j + 32) * n,
+                       n * 64);
+    } else {
+      auto dest = (HVX_Vector *)(vt + 1152 * 1024);
+      auto src = (const HVX_Vector *)(w + j * n);
+      for (int v = 0; v < n / 2; v += 4) {
+        dest[v] = src[v];
+        dest[v + 1] = src[v + 1];
+        dest[v + 2] = src[v + 2];
+        dest[v + 3] = src[v + 3];
+      }
     }
-    hmx_multiply(vt, n);
+    hmx_multiply(vt, n, bank);
     for (int b = 0; b < batch; b++)
       for (int k = 0; k < 32; k++)
         out[b][j + k] = y[b / 2 * 64 + 2 * k + b % 2];
@@ -137,16 +153,20 @@ static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
 struct Engine {
   File f;
   uint8_t *layers[24]{}, *experts[24][2][128]{};
+  bool expanded[24][128]{};
   unsigned stage = STAGE;
   File layer_file(int i) { return {layers[i] ? layers[i] : base + stage}; }
   uint8_t *vt, *base;
   Rotation emb, head;
   Frame frames[B];
   History hist[48];
-  int limit, committed;
+  kv::Page pages[8][kv::MaxPages - 1];
+  int limit, committed, maximum;
+  unsigned next_bank = 0;
+  int saved_prefix = 0;
   float raw[V], taps[B][4][D];
   int pos, batch, visit;
-  bool approximate = true;
+  bool approximate = true, dma = false;
   Pool *team;
   Engine(Context *c)
       : f{c->base + (c->bytes - GLOBAL_SIZE)}, vt(c->vtcm), base(c->base),
@@ -190,7 +210,7 @@ struct Engine {
         y[b] = dst[k];
       }
       dense(vt, l.m.get<Half>(keys[k]), x, y, rows[k], output ? 3072 : D, batch,
-            !output && k && (shared || k == 4));
+            !output && k && (shared || k == 4), dma);
     }
   }
   int layer_id() const {
@@ -252,6 +272,44 @@ struct Engine {
     const float *alpha;
   } tasks[128];
   int task_count, projection;
+  // Two 12 KiB banks fit sixteen rows at the maximum packed stride,
+  // plus padding for unaligned reads. Decoded pairs occupy the last 8 KiB.
+  template <int R>
+  void compute_rows(Task &t, int c, int n, int start, int rows, uint8_t *packed,
+                    int8_t *out) {
+    for (int pair = start; pair < start + rows; pair += 2) {
+      for (int lane = 0; lane < 2; lane++)
+        unpack_kernel<R>(packed + (pair + lane - start) * t.stride, t.r, n, vt,
+                         out + lane * n);
+      for (int row = pair; row < pair + 2; row++) {
+        int j = c ? row : row / 2 + 1152 * (row % 2);
+        float scale = t.alpha[j] / 32;
+        for (int b = 0; b < t.count; b++) {
+          int k = t.slot[b];
+          auto &a = frames[t.tok[b]];
+          float v = idot(out + (row - pair) * n, c ? a.qh[k] : a.qin, n) *
+                    a.scale[c ? k : 8] * scale;
+          (c ? a.down[k] : a.gate[k])[j] = v;
+        }
+      }
+    }
+  }
+  template <int R>
+  void dma_rows(Task &t, int worker, int c, int n, uint8_t *scratch,
+                int8_t *out) {
+    Transfer transfer;
+    int bank = 0;
+    constexpr int stride = 16 * Pool::N;
+    transfer.start(scratch, t.p + worker * 16 * t.stride, 16 * t.stride);
+    for (int row = worker * 16; row < D; row += stride) {
+      transfer.wait();
+      if (row + stride < D)
+        transfer.start(scratch + (1 - bank) * 12288,
+                       t.p + (row + stride) * t.stride, 16 * t.stride);
+      compute_rows<R>(t, c, n, row, 16, scratch + bank * 12288, out);
+      bank = 1 - bank;
+    }
+  }
   static void parallel_experts(void *arg, int worker) {
     auto &m = *(Engine *)arg;
     int c = m.projection, n = c ? 1152 : D;
@@ -259,27 +317,47 @@ struct Engine {
     auto out = (int8_t *)(scratch + 24576);
     for (int task = 0; task < m.task_count; task++) {
       auto &t = m.tasks[task];
+      if (t.stride == n) {
+        // A pinned expanded row is already in signed codebook order.
+        for (int row = worker; row < D; row += Pool::N) {
+          int j = c ? row : row / 2 + 1152 * (row % 2);
+          float scale = t.alpha[j] / 32;
+          for (int b = 0; b < t.count; b++) {
+            int k = t.slot[b];
+            auto &a = m.frames[t.tok[b]];
+            float value =
+                idot((const int8_t *)(t.p + row * n), c ? a.qh[k] : a.qin, n) *
+                a.scale[c ? k : 8] * scale;
+            (c ? a.down[k] : a.gate[k])[j] = value;
+          }
+        }
+        continue;
+      }
+      if (m.dma) {
+        switch (t.r) {
+        case 4:
+          m.dma_rows<4>(t, worker, c, n, scratch, out);
+          break;
+        case 5:
+          m.dma_rows<5>(t, worker, c, n, scratch, out);
+          break;
+        case 6:
+          m.dma_rows<6>(t, worker, c, n, scratch, out);
+          break;
+        case 7:
+          m.dma_rows<7>(t, worker, c, n, scratch, out);
+          break;
+        case 8:
+          m.dma_rows<8>(t, worker, c, n, scratch, out);
+          break;
+        }
+        continue;
+      }
       for (int start = worker * 32; start < D; start += 32 * Pool::N) {
         auto src = (const HVX_Vector *)(t.p + start * t.stride);
         for (int i = 0; i < t.stride / 4; i++)
           ((HVX_Vector *)scratch)[i] = src[i];
-        // Keep two gathers in flight before consuming their VTCM rows.
-        for (int pair = start; pair < start + 32; pair += 2) {
-          for (int lane = 0; lane < 2; lane++)
-            unpack(scratch + (pair + lane - start) * t.stride, t.r, n, m.vt,
-                   out + lane * n);
-          for (int row = pair; row < pair + 2; row++) {
-            int j = c ? row : row / 2 + 1152 * (row % 2);
-            float scale = t.alpha[j] / 32;
-            for (int b = 0; b < t.count; b++) {
-              int k = t.slot[b];
-              auto &a = m.frames[t.tok[b]];
-              float v = idot(out + (row - pair) * n, c ? a.qh[k] : a.qin, n) *
-                        a.scale[c ? k : 8] * scale;
-              (c ? a.down[k] : a.gate[k])[j] = v;
-            }
-          }
-        }
+        m.compute_rows<0>(t, c, n, start, 32, scratch, out);
       }
     }
   }
@@ -334,7 +412,9 @@ struct Engine {
         if (!t.count)
           continue;
         t.r = rates[e];
-        t.stride = n * t.r / 32;
+        if (expanded[i][e] && !approximate)
+          return AEE_EBADPARM;
+        t.stride = expanded[i][e] ? n : n * t.r / 32;
         if (t.r < 4 || t.r > 8)
           return AEE_EBADPARM;
         t.p = experts[i][c][e];
@@ -405,9 +485,9 @@ struct Engine {
     head.apply(x, z);
     const float *in = z;
     float *y = raw;
-    dense(vt, f.get<Half>("head.t1"), &in, &y, 32768, D, 1);
+    dense(vt, f.get<Half>("head.t1"), &in, &y, 32768, D, 1, false, dma);
     y += 32768;
-    dense(vt, f.get<Half>("head.t2"), &in, &y, 65536, D, 1, true);
+    dense(vt, f.get<Half>("head.t2"), &in, &y, 65536, D, 1, true, dma);
     alignas(128) int8_t q[D];
     float scale = quantize(z, q, D) / 32;
     auto tail = f.get<int8_t>("head.tail");
@@ -431,6 +511,7 @@ struct Draft {
   KV tmp;
   bool compact = false;
   float margin = 0;
+  int second = 0;
   float feature[D], rec[D];
   int length = 0;
   Draft(Engine &engine) : model(engine) {}
@@ -446,16 +527,20 @@ struct Draft {
   const float *param(const char *k) { return param(Tag::draft(k)); }
   const float *param(Tag k) { return model.f.get(k); }
   void mul(Tag k, const float *x, float *y, int rows, int cols = D) {
-    dense(model.vt, model.f.get<Half>(k), &x, &y, rows, cols, 1);
+    dense(model.vt, model.f.get<Half>(k), &x, &y, rows, cols, 1, false,
+          model.dma);
   }
   int project_draft(const float *x, const float *z) {
     float scores[32826], *y = scores;
-    dense(model.vt, model.f.get<Half>("head.t1"), &z, &y, 32768, D, 1);
+    dense(model.vt, model.f.get<Half>("head.t1"), &z, &y, 32768, D, 1, false,
+          model.dma);
     mv(model.f.get("head.t0_w"), x, scores + 32768, 58, D);
     int winner = max_element(scores, scores + 32826) - scores;
     float high = scores[winner];
     scores[winner] = -INFINITY;
-    margin = high - *max_element(scores, scores + 32826);
+    auto runner_up = max_element(scores, scores + 32826);
+    margin = high - *runner_up;
+    second = model.f.get<int>("draft.vocab_ids")[runner_up - scores];
     return model.f.get<int>("draft.vocab_ids")[winner];
   }
 #include "../graph/draft.inc"
@@ -479,7 +564,20 @@ static int graph(Context *c, unsigned op) {
       return AEE_EBADPARM;
     unsigned draft_bytes = use_draft == 2 ? kv::Cache::size(n, 8, 8)
                                           : use_draft * n * sizeof(Draft::KV);
-    unsigned need = kv::Cache::total(n, kb, vb) + 3 * draft_bytes;
+    int maximum = ctl[46], gk = ctl[47], gv = ctl[48];
+    if (!kv::valid(gk) || !kv::valid(gv) || maximum < n ||
+        maximum > kv::MaxPages * kv::PageSize ||
+        (maximum != n &&
+         (n != kv::PageSize || use_draft || maximum % kv::PageSize)))
+      return AEE_EBADPARM;
+    int recent = ctl[50];
+    if (recent < 0 || recent > 256 || recent > n)
+      return AEE_EBADPARM;
+    unsigned ring = recent ? kv::Cache::size(recent + kv::Extra, 16, 16) : 0;
+    unsigned need =
+        48 * ring + 8 * kv::Cache::size(n, gk, gv) +
+        40 * kv::Cache::size(min(n, kv::Window + kv::Extra), kb, vb) +
+        3 * draft_bytes;
     if (need > c->bytes - GLOBAL_SIZE - CACHE)
       return AEE_ENOMEMORY;
     if (bytes < 4096 || bytes > GLOBAL_SIZE)
@@ -490,10 +588,17 @@ static int graph(Context *c, unsigned op) {
     new (m) Engine(c);
     new (draft) Draft(*m);
     m->limit = n;
+    m->maximum = maximum;
     m->committed = 0;
     auto cursor = c->base + CACHE;
     for (int j = 0; j < 48; j++)
-      cursor += m->hist[j].cache.init(cursor, n, kb, vb, j % 6 == 5);
+      cursor += m->hist[j].cache.init(cursor, n, j % 6 == 5 ? gk : kb,
+                                      j % 6 == 5 ? gv : vb, j % 6 == 5);
+    if (recent)
+      for (auto &history : m->hist) {
+        history.cache.preserve(cursor, recent);
+        cursor += ring;
+      }
     if (use_draft == 2) {
       draft->compact = true;
       for (auto &bank : draft->compressed)
@@ -509,12 +614,64 @@ static int graph(Context *c, unsigned op) {
   }
   if (!c->ready)
     return AEE_EBADPARM;
+  if (op == 25 && m->maximum == m->limit && (!m->batch || m->visit == 48)) {
+    unsigned bank = ctl[1], count = ctl[2];
+    constexpr unsigned gu = D * D, dn = D * 1152;
+    if (bank >= c->count || !count || count > 16 ||
+        bytes != count * (gu + dn) || bytes > c->sizes[bank])
+      return AEE_EBADPARM;
+    auto ptr = c->banks[bank];
+    invalidate(ptr, bytes);
+    for (unsigned j = 0; j < count; j++) {
+      unsigned key = ctl[64 + j], i = key / 128, e = key % 128;
+      if (i >= 24 || m->experts[i][0][e])
+        return AEE_EBADPARM;
+      m->experts[i][0][e] = ptr;
+      m->experts[i][1][e] = ptr + gu;
+      m->expanded[i][e] = true;
+      ptr += gu + dn;
+    }
+    return 0;
+  }
+  if (op == 24 && !m->batch) {
+    // Check both buffers against a real HMX matrix before enabling overlap.
+    auto source = (const uint8_t *)m->f.find("head.t1");
+    Transfer transfer;
+    for (int i = 0; i < 2; i++) {
+      auto dest = m->vt + (1152 + i * 320) * 1024;
+      transfer.start(dest, source, 192 * 1024);
+      transfer.wait();
+      if (memcmp(dest, source, 192 * 1024))
+        return AEE_EFAILED;
+      source += 192 * 1024;
+    }
+    m->dma = true;
+    return 0;
+  }
+  if (op == 20) {
+    unsigned bank = ctl[1];
+    if (bank >= c->count || bank != m->next_bank || m->limit >= m->maximum ||
+        m->limit % kv::PageSize)
+      return AEE_EBADPARM;
+    auto &first = m->hist[5].cache;
+    unsigned stride = kv::Cache::size(kv::PageSize, first.k.bits, first.v.bits);
+    if (c->sizes[bank] != stride * 8)
+      return AEE_EBADPARM;
+    for (int i = 0; i < 8; i++)
+      m->hist[6 * i + 5].cache.extend(m->pages[i], c->banks[bank] + i * stride);
+    m->limit += kv::PageSize;
+    m->next_bank++;
+    ctl[49] = m->limit;
+    return 0;
+  }
   // Bind a dense bank, or a complete packed expert layer in gu/dn order.
   if (op == 17 && !m->batch) {
     unsigned bank = ctl[1], layer = ctl[2], kind = ctl[3];
     if (bank >= c->count || layer >= 24 || kind > 1 || bytes < 4096 ||
         bytes > c->sizes[bank] || (ctl[4] & 127) ||
         unsigned(ctl[4]) > c->sizes[bank] - bytes)
+      return AEE_EBADPARM;
+    if (m->maximum != m->limit)
       return AEE_EBADPARM;
     auto p = c->banks[bank] + ctl[4];
     invalidate(p, bytes);
@@ -540,13 +697,68 @@ static int graph(Context *c, unsigned op) {
     }
     return off == bytes ? 0 : AEE_EBADPARM;
   }
+  // A saved prefix is usable while every local key and value is still
+  // resident. Transfer only the three convolution lags through staging.
+  if ((op == 21 || op == 22) && m->visit == 48) {
+    int keep = ctl[1];
+    if (keep <= 0 || keep > m->committed || keep > kv::Window ||
+        m->hist[0].cache.keep)
+      return AEE_EBADPARM;
+    unsigned n = min(3, keep) * 48 * sizeof(State);
+    static_assert(3 * 48 * sizeof(State) < 4 * MB);
+    auto ptr = c->base + STAGE;
+    if (op == 22) {
+      if (keep != m->saved_prefix || bytes != n)
+        return AEE_EBADPARM;
+      invalidate(ptr, n);
+    } else if (keep != m->committed)
+      return AEE_EBADPARM;
+    for (auto &h : m->hist)
+      for (int j = 1; j <= min(3, keep); j++) {
+        if (op == 21)
+          memcpy(ptr, &h[keep - j], sizeof(State));
+        else
+          memcpy(&h[keep - j], ptr, sizeof(State));
+        ptr += sizeof(State);
+      }
+    if (op == 21) {
+      for (unsigned i = 0; i < n; i += 32)
+        asm volatile("dccleana(%0)" ::"r"(c->base + STAGE + i) : "memory");
+      m->saved_prefix = keep;
+      ctl[52] = n;
+    } else {
+      m->committed = keep;
+      draft->length = min(draft->length, keep);
+    }
+    return 0;
+  }
+  // Resolve the second child before appending the draft context. Move the
+  // exact compressed bytes, every convolution field and all four taps.
+  if (op == 23 && m->visit == 48 && m->batch == 3 &&
+      m->committed == m->pos + 3 && m->hist[0].sibling == m->pos + 2) {
+    int t = m->pos + 2;
+    for (auto &h : m->hist) {
+      h[t - 1] = h[t];
+      h.cache.promote(t);
+      h.sibling = -1;
+    }
+    memcpy(m->taps[1], m->taps[2], sizeof(m->taps[1]));
+    m->committed = t;
+    return 0;
+  }
   if (op == 4) {
     int pos = ctl[1], n = ctl[2];
     if (pos < 0 || n < 1 || n > B || pos > m->limit - n ||
         (pos && pos != m->committed))
       return AEE_EBADPARM;
     invalidate(c->base + STAGE, n * D * 4);
+    if (ctl[54] && (n != 3 || m->hist[5].cache.extra))
+      return AEE_EBADPARM;
+    for (auto &history : m->hist)
+      history.sibling = ctl[54] ? pos + 2 : -1;
     m->approximate = ctl[32] == 0;
+    if (pos == 0 || pos + n > kv::Window + kv::Extra)
+      m->saved_prefix = 0;
     if (pos == 0)
       draft->length = 0;
     m->pos = pos;
@@ -563,6 +775,7 @@ static int graph(Context *c, unsigned op) {
   }
   if ((op == 5 || op == 6 || op == 18) && m->visit < 48 && m->batch) {
     auto start = HAP_perf_get_time_us();
+    auto cycles = HAP_perf_get_pcycles();
     if (op != 5) {
       if (bytes >= STATE - EXPERT)
         return AEE_EBADPARM;
@@ -574,6 +787,8 @@ static int graph(Context *c, unsigned op) {
         return rc;
       start = HAP_perf_get_time_us();
       ctl[41] = start - compute;
+      ctl[56] = HAP_perf_get_pcycles() - cycles;
+      cycles = HAP_perf_get_pcycles();
       if (m->visit == 48)
         m->committed = m->pos + m->batch;
       if (op == 6 || m->visit == 48)
@@ -589,6 +804,7 @@ static int graph(Context *c, unsigned op) {
     ctl[42] = compute - start;
     m->begin_layer(ctl);
     ctl[43] = HAP_perf_get_time_us() - compute;
+    ctl[57] = HAP_perf_get_pcycles() - cycles;
     return 0;
   }
   // Restore a prefix of only the last batch. The local rings reserve 16
@@ -619,6 +835,7 @@ static int graph(Context *c, unsigned op) {
     invalidate(c->base + STAGE, 4 * D);
     ctl[3] = draft->step(id, depth);
     memcpy(ctl + 45, &draft->margin, 4);
+    ctl[53] = draft->second;
     return 0;
   }
 

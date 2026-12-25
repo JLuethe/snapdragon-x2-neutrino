@@ -28,6 +28,8 @@ struct Host {
   int limit;
   bool draft;
   std::vector<int> history;
+  std::vector<uint8_t> checkpoint;
+  int saved = 0;
   int pos = 0, draft_pos = 0;
   bool reusable = false;
   int next = -1;
@@ -58,7 +60,8 @@ struct Host {
   static int layer(int v) {
     return v < 6 ? v : v < 42 ? 6 + (v - 6) % 12 : v - 24;
   }
-  void forward(const int *ids, int n) {
+  void forward(const int *ids, int n, bool siblings = false) {
+    ctl[54] = siblings;
     if (n < 1 || n > 17 || pos + n > limit)
       throw -4;
     ctl[1] = pos;
@@ -115,6 +118,8 @@ struct Host {
       call(chained ? 18 : 6, size);
     }
     pos += n;
+    if (pos > 1040)
+      saved = 0;
   }
   int head(int p) {
     ctl[1] = p;
@@ -133,8 +138,7 @@ struct Host {
     call(9);
     draft_pos = pos;
   }
-  // Only reuse a complete, still-live prefix. Divergence may require history
-  // that has already been evicted from the local rings.
+  // Reuse the full live history or the saved system prefix with intact KV.
   void generate(const int *ids, int count, int maxout, int depth, int batch,
                 bool adaptive, double *stats) {
     if (count < 1 || count > limit || maxout < 1 || maxout > limit - count ||
@@ -142,18 +146,41 @@ struct Host {
       throw -9;
     auto start = Clock::now();
     calls = bytes = dsp = 0;
+    int prefix = ctl[51];
+    bool tree = ctl[55] != 0;
+    if (tree && depth != 1)
+      throw -13;
+    if (prefix < 0 || prefix >= count || prefix > 1024)
+      throw -11;
     if (!reusable || int(history.size()) > count ||
         !std::equal(history.begin(), history.end(), ids)) {
-      pos = draft_pos = 0;
+      if (reusable && saved && prefix == saved &&
+          int(history.size()) >= saved &&
+          std::equal(history.begin(), history.begin() + saved, ids)) {
+        memcpy(base + M, checkpoint.data(), checkpoint.size());
+        ctl[1] = saved;
+        call(22, checkpoint.size());
+        pos = draft_pos = saved;
+      } else {
+        saved = pos = draft_pos = 0;
+      }
       history.clear();
     }
     reusable = false;
     stats[0] = pos;
     while (pos < count) {
-      int n = std::min(batch, count - pos);
+      int n = std::min(batch, (pos < prefix ? prefix : count) - pos);
       forward(ids + pos, n);
       if (draft)
         append();
+      if (pos == prefix) {
+        ctl[1] = prefix;
+        call(21);
+        if (ctl[52] <= 0 || ctl[52] > 4 * int(M))
+          throw -12;
+        checkpoint.assign(base + M, base + M + ctl[52]);
+        saved = prefix;
+      }
     }
     history.assign(ids, ids + count);
     if (stats[0] != count)
@@ -183,23 +210,31 @@ struct Host {
           break;
         }
       }
-      attempted += n;
+      bool branch = tree && n == 1 && pos + 3 <= limit;
+      if (branch)
+        seq[2] = ctl[53];
+      attempted += n + int(branch);
       rounds += n > 0;
       int begin = pos, kept = 0;
-      forward(seq, n + 1);
+      forward(seq, n + 1 + int(branch), branch);
       for (int j = 0; j <= n; j++) {
         next = head(begin + j);
         kept++;
         produced++;
         history.push_back(seq[j]);
         check(next);
+        if (branch && !j && next == seq[2] && next != seq[1]) {
+          call(23);
+          seq[1] = seq[2];
+          pos = begin + 2;
+        }
         if (j == n || seq[j + 1] != next)
           break;
         accepted++;
         if (next == 200006 || next == 200010)
           break;
       }
-      if (kept < n + 1) {
+      if (kept < pos - begin) {
         pos = begin + kept;
         ctl[1] = pos;
         call(13);
@@ -232,7 +267,7 @@ extern "C" void *make_runtime(uint8_t *base, const Slice *table,
                               const uint8_t *tiers, const uint32_t *rows,
                               int (*event)(int), int limit, int draft) {
   return new Host{base,  (int *)base, table,       tiers, rows,
-                  event, limit,       bool(draft), {}};
+                  event, limit,       bool(draft), {},    {}};
 }
 extern "C" int generate_runtime(void *ptr, const int *ids, int count,
                                 int maxout, int depth, int batch, int adaptive,
