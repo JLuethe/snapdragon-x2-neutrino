@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+export OMP_PROC_BIND=close OMP_PLACES=cores OMP_WAIT_POLICY=ACTIVE
+export PATH="${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}/venv/bin:$PATH"
+exec uclampset -m 0 -M "${CAP:-560}" taskset -c "${MASK:-6-17}" "$@"

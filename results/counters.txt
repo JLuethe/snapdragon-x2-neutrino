@@ -1,0 +1,13 @@
+# started on Thu Dec 24 18:48:36 2026
+
+
+ Performance counter stats for './bench-run python measure.py --duration 65':
+
+     2270525933859      cycles:u
+    12697925413387      instructions:u
+        3001522759      r17:u
+
+      72.308454424 seconds time elapsed
+
+     855.268808000 seconds user
+       0.950039000 seconds sys

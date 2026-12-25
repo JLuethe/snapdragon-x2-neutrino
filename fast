@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root=${GHOSTDRAKE_HOME:-"$HOME/local-ai/neutrino-x2"}
+case "${1:-}" in
+  serve) shift; export GOMP_SPINCOUNT=30000; exec ./bench-run python serve.py "$@" ;;
+  chat) shift; exec ./bench-run python complete.py --chat "$@" ;;
+  *) exec ./bench-run ./ghost "$root/neutrino-x2-${LAYOUT:-int8}.x2" "$@" ;;
+esac

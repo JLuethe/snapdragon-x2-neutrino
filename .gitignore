@@ -9,3 +9,12 @@ __pycache__/
 .venv/
 models/
 *.so
+*.x2
+*.npz
+ghost
+micro
+*.o
+*.tmp
+perf.data*
+sme
+bandwidth

@@ -1,0 +1,3 @@
+{"layout": "neutrino-x2-int8", "projections": 6144, "decoded": "f8abe5d29456d2a7bf3ac148b0cd097199e5ff1b2f98e76c3d1eafdb95a60602", "common": "cf10f0e31ed5c5542698e6fe0e6ce4b7e5e10e1585ea98b09845aac2cd426be3"}
+{"layout": "neutrino-x2-packed", "projections": 6144, "decoded": "f8abe5d29456d2a7bf3ac148b0cd097199e5ff1b2f98e76c3d1eafdb95a60602", "common": "cf10f0e31ed5c5542698e6fe0e6ce4b7e5e10e1585ea98b09845aac2cd426be3"}
+{"layout": "neutrino-x2-index16", "projections": 6144, "decoded": "f8abe5d29456d2a7bf3ac148b0cd097199e5ff1b2f98e76c3d1eafdb95a60602", "common": "cf10f0e31ed5c5542698e6fe0e6ce4b7e5e10e1585ea98b09845aac2cd426be3"}

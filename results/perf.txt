@@ -1,0 +1,30 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 2K of event 'cycles:u'
+# Event count (approx.): 13302891038
+#
+# Overhead  Symbol                                                                                                                                                                                 IPC   [IPC Coverage]
+# ........  .....................................................................................................................................................................................  ....................
+#
+    20.82%  [.] void bench<0>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+    17.94%  [.] indices.constprop.1                                                                                                                                                                -      -
+    12.89%  [.] void bench<2>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+    12.46%  [.] void bench<3>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+    12.24%  [.] void bench<1>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     7.46%  [.] 0x00000000000237a4                                                                                                                                                                 -      -
+     5.53%  [.] 0x0000000000023b20                                                                                                                                                                 -      -
+     3.20%  [.] void bench<4>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     1.53%  [.] void bench<7>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     1.37%  [.] void bench<6>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     1.00%  [.] void bench<8>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     0.99%  [.] void bench<10>() [clone ._omp_fn.0]                                                                                                                                                -      -
+     0.61%  [.] void bench<9>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+     0.61%  [.] void bench<5>() [clone ._omp_fn.0]                                                                                                                                                 -      -
+
+
+#
+# (Cannot load tips.txt file, please install perf!)
+#

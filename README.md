@@ -1,44 +1,60 @@
 # Ghostdrake
 
-**Local Neutrino-2 text generation on Snapdragon X2 Elite Extreme, ARM64 Linux.** This experimental CPU runtime supports greedy raw completions and single-turn chat. Tested on an ASUS Zenbook A16 with 48 GB of shared memory.
+Run Neutrino-2 locally on a Snapdragon X2 Elite Extreme under ARM64 Linux. Tested on an ASUS Zenbook A16 with 48 GB of shared memory. The native CPU engine runs raw completions from a single converted file. Chat, prefix caching, speculative decoding and a local HTTP API use Python around the same C++ engine.
 
 Powered by Neutrino, Fermion Research
 
-## Run on the A16
+## Quick start
 
-Use a C++ compiler with OpenMP, GNU Make, Python (tested on 3.14), and util-linux. Download both main files, `tokenizer.json`, `chat_template.jinja` and `WEIGHTS_MANIFEST.json` from [Fermion Research](https://huggingface.co/FermionResearch/Neutrino-2/tree/main) into `$HOME/local-ai/neutrino-x2`. The two main files require 9.64 GB on disk. The Mac file supplies the model directory, attention, vocabularies, scales, and side tensors. The server file supplies contiguous expert rows. No draft weights or vendor runtime are needed for inference.
+Use GCC with C++20 and OpenMP, GNU Make, nlohmann/json, PCRE2 development headers, Python (tested on 3.14) and util-linux. The launchers assume A16 CPU numbering, Linux utilization clamps and readable CPU thermal sensors.
+
+Download both main files, `tokenizer.json`, `chat_template.jinja` and `WEIGHTS_MANIFEST.json` from [Fermion Research](https://huggingface.co/FermionResearch/Neutrino-2/tree/main) into `$HOME/local-ai/neutrino-x2`. For EAGLE-3, put [neutrino-2-draft-mac.weights](https://huggingface.co/FermionResearch/Neutrino-2-Draft/tree/main) in the same directory before conversion. The main files take 9.64 GB. Allow another 28 GB for the default conversion and extra space for dependencies. Use only trusted local conversions.
 
 ```sh
-D="$HOME/local-ai/neutrino-x2"
+export GHOSTDRAKE_HOME="$HOME/local-ai/neutrino-x2"
+D="$GHOSTDRAKE_HOME"
 python3 ghostdrake.py --manifest "$D/WEIGHTS_MANIFEST.json" "$D"/neutrino-2-{mac,server}.weights
 python3 -m venv "$D/venv"
-"$D/venv/bin/python" -m pip install -r requirements.txt
+source "$D/venv/bin/activate"
+python -m pip install -r requirements.txt
 make
-"$D/venv/bin/python" -m unittest -v
-"$D/venv/bin/python" verify.py
-./run 'The capital of France is'
-./run --chat -n 32 'Write a Python function to add two numbers. Return only the code.'
+python -m unittest -v
+python convert.py --root "$D" int8
+./fast 'The capital of France is' 7
+./fast chat -n 32 'Write a Python function to add two numbers. Return only the code.'
+./fast chat --draft 2 -n 24 'What is 7 times 8?'
 ```
 
-The launcher uses CPUs 6–17, 12 bound OpenMP threads, and a process utilization clamp of 560/1024. It samples Linux CPU thermal sensors between tokens and stops at 88°C. Temperatures can rise between samples. These settings are specific to this A16. Set `GHOSTDRAKE_HOME` to change the directory containing the virtual environment and weights.
+Skip the last command if you omitted the draft. The standalone command is `./ghost FILE PROMPT [COUNT] [THREADS] [TEMPERATURE] [SEED]`. It includes byte-level BPE, greedy decoding and optional top-40 sampling with positive temperature. Use `./fast` for process affinity and thermal management. Defaults are CPUs 6–17, 12 OpenMP threads and a utilization clamp of 560/1024. Inference stops on a sampled CPU temperature of 88°C. Temperatures can rise between checks. Total context is limited to **1,024 tokens**, including output.
 
-The default output limit is one token. Chat uses the vendor template with thinking disabled. Output prints when generation ends. The combined prompt and generation limit is 1,024 tokens. Dense attention and part of the output head expand to FP32 in RAM. The CPU path uses ordinary attention caches. GPU, NPU, speculative decoding, Fermion-KV and long-context inference are outside this prototype.
+## Choose a layout
 
-## Short A16 runs
+| Conversion | File size with draft | Warm decode on a short prompt |
+| --- | ---: | ---: |
+| `python convert.py packed` | 7.43 GB | 4.65 tok/s |
+| `python convert.py index16` | 15.57 GB | 7.04 tok/s |
+| `python convert.py int8` | 27.80 GB | 15.85 tok/s |
 
-| Prompt | First token | Subsequent generation | Peak sampled CPU |
-| --- | --- | --- | --- |
-| Raw France prompt above, `-n 8` | 6.03 s, ID 152717 (` Paris`) | 7 tokens at 3.40 tok/s | 47.8°C |
-| Chat coding prompt above | 18.63 s, ID 1719 | 14 tokens at 3.37 tok/s | 53.2°C |
+Select a smaller file with `LAYOUT=packed ./fast 'Hello' 8` or `./fast chat --layout packed 'Hello'`. Each file contains 128-byte aligned segments, interleaved gate and up rows, FP16 dense weights, the output head, tokenizer and optional converted draft. The INT8 layout stores exact signed codebook values with a shared factor of 1/32. Activations remain floating point by default. Chat option `--sdot` quantizes expert inputs and can change output.
 
-Times include initialization and sequential prompt processing for the first token. The subsequent rate includes the stop token when present. These are individual short runs on Fermion Research's Neutrino-2. The coding prompt returned the following text.
+With the INT8 file warm, a 65-second test of 64-token prompts and 32 decode steps measured **28.15 prompt tokens/s and 13.51 generated tokens/s** at a sampled peak of 79.9°C. On this workload the original Python implementation reached 3.55 and 3.13 respectively. All 32 greedy IDs matched. Paging a cold file can take substantially longer. See [benchmark methods, raw results and limitations](results/README.md).
 
-```python
-def add(a, b):
-    return a + b
+## Resident API
+
+```sh
+./fast serve
+# From another terminal
+curl http://127.0.0.1:8098/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"ghostdrake","messages":[{"role":"user","content":"What is 7 times 8?"}],"max_tokens":8}'
 ```
 
-With passive workers and the same utilization clamp, the coding prompt returned the same text at 1.17 tok/s after the first token. The launcher uses active, bound workers. An earlier uncapped development run reached 93.8°C and was stopped. Sustained performance remains unmeasured.
+This single-user, loopback-only server implements a greedy, non-streaming subset of the OpenAI API at `/v1/models`, `/v1/completions` and `/v1/chat/completions`. It serializes requests, keeps the last verified prefix in memory and reuses matching system and conversation tokens. Chat requires the original tokenizer and template. There is no authentication or tenant isolation. Stop with Ctrl-C.
+
+Use `./fast serve --draft 2` to try speculative decoding. The three-layer NF4 draft uses target activations at visits 17, 29, 41 and 48. Target verification runs in batches. On rejection the engine truncates the valid prefix for attention and convolution history. A slow round or immediate rejection switches the request back to ordinary decoding. Speculation is off by default.
+
+## Python reference
+
+Use `./run -n 8 'The capital of France is'` or `./run --chat -n 32 'Hello'` with the original weights. This path retains FP32 dense projections. The 49-token coding prompt above previously took 18.63 seconds including initialization and generated at 3.37 tok/s. Run `python verify.py` for the independent sampled layout check. GPU, Hexagon and Fermion-KV are outside this CPU implementation.
 
 ## Numerical checks
 
@@ -58,7 +74,6 @@ D="$HOME/local-ai/neutrino-x2"
 python3 ghostdrake.py --manifest "$D/WEIGHTS_MANIFEST.json" "$D"/*.weights
 python3 ghostdrake.py --list "$D/neutrino-2-mac.weights" | grep 'L00.moe'
 python3 experts.py --payloads "$D/neutrino-2-mac.weights" "$D/neutrino-2-server.weights"
-python3 -m unittest -v
 ```
 
 Without `--manifest`, the inspector checks directory structure and byte ranges only. Use `--json` to inspect the original metadata locally. Server offsets are inferred from directory order and recorded sizes. A zero-length entry can represent a constant.
