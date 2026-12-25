@@ -11,7 +11,11 @@ done
 git rev-parse HEAD > "$out/followup-revision"
 ./htp kv-check > "$out/kv.jsonl"
 ./htp profile > "$out/profile.jsonl"
-./htp concurrent > "$out/concurrent.jsonl"
+./htp overlap-check > "$out/overlap.jsonl"
 ./htp pages-check > "$out/pages.jsonl"
 ./htp hot-check > "$out/hot.jsonl"
 ./htp verify > "$out/verify.jsonl"
+./htp concurrent > "$out/concurrent.jsonl"
+if [[ -f npu/build/queue/host.so && -f npu/build/queue/libghosthtp_skel.so ]]; then
+  ./htp queue-check > "$out/queue.jsonl"
+fi

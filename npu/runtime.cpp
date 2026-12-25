@@ -73,7 +73,7 @@ struct Host {
     call(4, n * 9216);
     // The second dense buffer shares the end of the expert staging area.
     // At most 64 distinct experts can be routed by an eight-token batch.
-    const bool overlap = n <= 8;
+    const bool overlap = n <= 8 && !ctl[59];
     std::future<void> copy;
     auto stage = [&](int visit) {
       auto &s = table[257 * layer(visit)];

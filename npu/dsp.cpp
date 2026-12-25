@@ -160,11 +160,20 @@ static int compute(Context *c, unsigned op, unsigned bytes) {
   }
   return AEE_EBADPARM;
 }
+#ifdef GHOST_QUEUE
+#include "queue_transport.h"
+#endif
 extern "C" AEEResult ghosthtp_execute(remote_handle64 h, uint32 op,
                                       uint32 bytes, uint32 *us) {
   auto c = ctx(h);
   if (!c->base || !c->id || bytes < 128 || bytes > c->bytes)
     return AEE_EBADPARM;
+#ifdef GHOST_QUEUE
+  if (op == QueueRun) {
+    *us = 0;
+    return serve_queue(h, c->base);
+  }
+#endif
   for (unsigned i = 0; i < bytes; i += 32)
     asm volatile("dcinva(%0)" ::"r"(c->base + i) : "memory");
   auto t = HAP_perf_get_time_us();

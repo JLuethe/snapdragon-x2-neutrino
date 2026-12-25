@@ -59,8 +59,8 @@
 | 222 | Done | Wait for the outstanding copy before the dependent RPC. Route before selecting weights. |
 | 223 | Done | Chain consecutive pinned visits. |
 | 224 | Done | Operation 18 finishes experts and starts the next attention stage. |
-| 225 | Open | Persistent DSP command queue. The current engine still issues blocking FastRPC calls. |
-| 226 | Trial | Asynchronous trace recorded. Isolate overlap benefit from C++ and caching changes in a controlled comparison. |
+| 225 | Trial | Persistent DSP command queue compiled separately. 1,500 simulated commands passed. Hardware support and performance remain unverified. |
+| 226 | Trial | Asynchronous trace recorded. Controlled ABBA staging trial queued with the same C++ host and zero resident banks. |
 
 ## Phase 23 · Experts
 
@@ -80,7 +80,7 @@
 | 238 | Trial | Even row division and parallel vocabulary tail. Per-worker balance remains unmeasured. |
 | 239 | Done | Direct HVX scatter into HMX tiles measured for all five rates. |
 | 240 | Trial | Select exact INT8 rows from the private expanded image. |
-| 241 | Queued | Same-prompt upper bound from `hot-check`. Needs held-out prompts as well. |
+| 241 | Queued | Frozen selection, same-prompt upper bound and three held-out prompts in `hot-check`. |
 | 242 | Done | 23,040 exact integer row products in the recorded kernel probes. New DMA and expanded paths require separate validation. |
 
 ## Phase 24 · HMX

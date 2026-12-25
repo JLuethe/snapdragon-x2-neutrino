@@ -89,6 +89,7 @@ class Native:
         emit=None,
         prefix=0,
         tree=False,
+        overlap=True,
     ):
         if self.busy or not self.handle or not self.model.s.addr:
             raise RuntimeError("runtime unavailable")
@@ -107,6 +108,7 @@ class Native:
         if tree and depth != 1:
             raise ValueError("two-child verification requires depth one")
         self.model.ctl[55] = tree
+        self.model.ctl[59] = not overlap
         self.model.ctl[51] = prefix
         self.tokens = []
         self.emit = emit

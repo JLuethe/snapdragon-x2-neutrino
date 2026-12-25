@@ -5,7 +5,15 @@ root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
 py="$root/venv/bin/python"
 case "${1:-}" in
   build) exec ./npu/build.sh ;;
-  host-test) mkdir -p npu/build; c++ -std=c++17 -pthread -O2 -Wall -Wextra npu/runtime_test.cpp -o npu/build/test-runtime; exec npu/build/test-runtime ;;
+  queue-build) exec ./npu/build.sh queue ;;
+  queue-check) GHOSTDRAKE_QUEUE_TEST=1 exec "$py" npu/queue_check.py ;;
+  overlap-check) exec "$py" npu/overlap_check.py ;;
+  host-test)
+    mkdir -p npu/build
+    for name in runtime queue; do
+      c++ -std=c++17 -pthread -O2 -Wall -Wextra "npu/${name}_test.cpp" -o "npu/build/test-$name"
+      "npu/build/test-$name"
+    done ;;
   serve) shift; exec "$py" npu/server.py "$@" ;;
   native-check) exec "$py" npu/native_v81.py ;;
   verify) exec "$py" npu/verify_v81.py ;;

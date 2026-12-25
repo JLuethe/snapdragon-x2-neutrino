@@ -1,9 +1,11 @@
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 from npu.cache_layout import Layout, M
 from npu.directory import NAMES, START, decode, encode
+from npu.progress import CATEGORIES, DEPTHS, progress, rank_depths
 
 
 def evidence(name):
@@ -113,3 +115,72 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(row["uniform_output"], row["slots"] // 4096)
         for row in evidence("tree"):
             self.assertTrue(row["sibling_match"] and row["continuation_match"])
+
+
+class ValidationTests(unittest.TestCase):
+    def sweep(self):
+        return [
+            {
+                "category": c,
+                "depth": d,
+                "tokens": 5,
+                "ttft": 1,
+                "seconds": 4 if d else 5,
+                "match": True,
+                "attempted": 4 if d else 0,
+                "accepted": 3 if d else 0,
+            }
+            for c in CATEGORIES
+            for d in sorted(DEPTHS)
+        ]
+
+    def test_ranking(self):
+        cases = self.sweep()
+        cases[0]["match"] = False
+        ranking = rank_depths(cases[:-1])
+        self.assertEqual({r["depth"] for r in ranking}, set(range(16)))
+        self.assertEqual(ranking[-1]["depth"], 0)
+        self.assertIsNone(ranking[-1]["acceptance"])
+        self.assertAlmostEqual(ranking[0]["decode_tps"], 16 / 12)
+        self.assertEqual(ranking[0]["acceptance"], 0.75)
+
+    def test_progress(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+
+            def save(name, rows):
+                (folder / f"{name}.jsonl").write_text(
+                    "".join(json.dumps(r) + "\n" for r in rows)
+                )
+
+            save("long", [{"length": 1024 << i, "match": i != 2} for i in range(4)])
+            save("prefill", [{"chunk": 8 << i, "token": 123} for i in range(5)])
+            cases = self.sweep()
+            save("depths", cases)
+            with (folder / "depths.jsonl").open("a") as f:
+                f.write('{"unfinished"')
+            self.assertTrue(progress(folder)["soak_complete"])
+            self.assertIsNone(progress(folder)["output_checks_passed"])
+            for name, count in {
+                "kv": 72,
+                "profile": 290,
+                "concurrent": 7,
+                "pages": 5,
+                "hot": 1,
+                "verify": 6,
+            }.items():
+                save(name, [{"match": True}] * count)
+            save(
+                "overlap",
+                [
+                    {"overlap": i, "seconds": 2 if i else 3}
+                    for i in (False, True, True, False)
+                ],
+            )
+            status = progress(folder)
+            self.assertEqual(status["overlap_speedup"], 1.5)
+            self.assertTrue(status["complete"])
+            self.assertFalse(status["output_checks_passed"])
+            self.assertEqual(status["retrieval_misses"], [4096])
+            save("depths", cases[:-1] + cases[:1])
+            self.assertFalse(progress(folder)["soak_complete"])

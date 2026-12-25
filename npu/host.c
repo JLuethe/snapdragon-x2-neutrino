@@ -21,7 +21,13 @@ struct Bank {
 };
 static struct Bank banks[48];
 static unsigned nb;
+#ifdef GHOST_QUEUE
+#include "queue_transport.h"
+#endif
 void shutdown_htp(void) {
+#ifdef GHOST_QUEUE
+  stop_queue();
+#endif
   if (h)
     ghosthtp_close(h);
   while (nb) {
@@ -121,7 +127,13 @@ int run_htp(uint32_t op, uint32_t bytes, uint32_t *us) {
   if (!h || bytes > size)
     return -1;
   __sync_synchronize();
-  int rc = ghosthtp_execute(h, op, bytes, us);
+  int rc;
+#ifdef GHOST_QUEUE
+  if (active)
+    rc = queued_run(op, bytes, us);
+  else
+#endif
+    rc = ghosthtp_execute(h, op, bytes, us);
   __sync_synchronize();
   return rc;
 }

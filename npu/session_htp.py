@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 
 build = Path(__file__).resolve().parent / "build"
+if os.getenv("GHOSTDRAKE_QUEUE_TEST") == "1":
+    build = build / "queue"
 os.environ["ADSP_LIBRARY_PATH"] = str(build) + ";" + os.getenv("ADSP_LIBRARY_PATH", "")
 lib = ct.CDLL(str(build / "host.so"))
 u = ct.c_uint32
