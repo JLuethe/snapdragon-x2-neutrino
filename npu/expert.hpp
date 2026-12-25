@@ -37,7 +37,8 @@ static void unpack(const uint8_t *p, int rate, int n, uint8_t *vt,
   // Matrices in the staging arena have at least 128 bytes of read padding.
   for (int i = 0; i < n / 128; i++) {
     HVX_Vector window = Q6_V_vzero();
-    for (int j = 0; j < 3; j++) {
+    // Only groups 4 and 13 cross a 144-symbol boundary.
+    for (int j = 0; j < (i == 4 || i == 13 ? 3 : 2); j++) {
       auto lut = Q6_Vb_vshuff_Vb(*(const HVX_UVector *)(p + a.src[i][j]));
       window =
           Q6_Vb_vlut32or_VbVbVbI(window, *(HVX_Vector *)a.masks[i][j], lut, 0);

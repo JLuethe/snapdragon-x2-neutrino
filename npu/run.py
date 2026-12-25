@@ -9,12 +9,13 @@ import time
 import numpy as np
 from cache_layout import MODES, Layout
 from image import Image, M, key
+from resident import pin
 from session_htp import HTP
 from tokenizers import Tokenizer
 
 
 class Ghost:
-    def __init__(self, s, hmx_experts=False, layout=None):
+    def __init__(self, s, hmx_experts=False, layout=None, resident=0):
         layout = layout or Layout()
         self.layout = layout
         if len(s.buf) < layout.mib * M:
@@ -25,6 +26,7 @@ class Ghost:
             self.file["tokenizer"].tobytes().decode()
         ).compile()
         self.ctl = s.buf[:4096].view("i4")
+        self.ctl[44] = 0
         self.ctl[32] = int(hmx_experts)
         self.trace = []
         self.pos = self.batch_start = self.draft_pos = 0
@@ -43,11 +45,19 @@ class Ghost:
 
         self.tier = field("embed.tier_of_tok", "u1")
         self.row = field("embed.row_of_tok", "u4")
-        self.ctl[33:37] = [layout.context, *MODES[layout.mode], layout.draft]
+        self.ctl[33:37] = [
+            layout.context,
+            *MODES[layout.mode],
+            (2 if layout.draft_int8 and layout.draft else int(layout.draft)),
+        ]
         self.send(len(s.buf) - 1168 * M, global_data)
         self.call(3, len(global_data))
         if self.ctl[37] != layout.size:
             raise RuntimeError("cache layout mismatch, rebuild ./htp build")
+
+        self.dense, self.packed = set(), set()
+        self.visits = []
+        self.pinned = pin(self, resident) if resident else 0
 
     def send(self, off, data):
         if not self.s.addr:
@@ -91,24 +101,49 @@ class Ghost:
             self.embed(b, t)
         self.call(4, len(ids) * 9216)
         visits = list(range(6)) + list(range(6, 18)) * 3 + list(range(18, 24))
+        chained = False
         for v, i in enumerate(visits):
+            start = time.perf_counter_ns()
             self.s.check()
-            data = self.file[str(i)]
-            if len(data) >= 95 * M:
-                raise ValueError("oversized layer")
-            self.send(M, data)
-            self.call(5, len(data))
+            dense = 0
+            if not chained:
+                if i not in self.dense:
+                    data = self.file[str(i)]
+                    dense = len(data)
+                    if dense >= 95 * M:
+                        raise ValueError("oversized layer")
+                    self.send(M, data)
+                self.call(5, dense)
+            inval, attention = map(int, self.ctl[42:44])
             experts = sorted(set(self.ctl[64 : 64 + 8 * len(ids)].tolist()))
             if not 8 <= len(experts) <= 128 or min(experts) < 0 or max(experts) >= 128:
                 raise RuntimeError("invalid routes")
             at = 96 * M
-            for kind in ["gu", "dn"]:
-                for e in experts:
-                    data = self.file[f"L{i:02}.{kind}{e}"]
-                    if at + len(data) >= 352 * M:
-                        raise ValueError("oversized expert set")
-                    at = self.send(at, data)
-            self.call(6, at - 96 * M)
+            if i not in self.packed:
+                for kind in ["gu", "dn"]:
+                    for e in experts:
+                        data = self.file[f"L{i:02}.{kind}{e}"]
+                        if at + len(data) >= 352 * M:
+                            raise ValueError("oversized expert set")
+                        at = self.send(at, data)
+            chained = v < 47 and visits[v + 1] in self.dense
+            self.call(18 if chained else 6, at - 96 * M)
+            self.visits.append(
+                [
+                    pos,
+                    len(ids),
+                    v,
+                    i,
+                    dense,
+                    at - 96 * M,
+                    len(experts),
+                    inval,
+                    attention,
+                    int(self.ctl[40]),
+                    int(self.ctl[41]),
+                    (time.perf_counter_ns() - start) / 1000,
+                ]
+            )
             if verbose and (v < 3 or v % 6 == 5):
                 print(
                     v,
@@ -163,6 +198,7 @@ class Ghost:
             raise ValueError("HTP image has no EAGLE draft")
         self.pos = self.draft_pos = 0
         self.trace.clear()
+        self.visits.clear()
         start = time.perf_counter()
         for i in range(0, len(ids), 17):
             self.forward(ids[i : i + 17], verbose=verbose)
@@ -210,6 +246,10 @@ class Ghost:
             rec["dsp_us"] += dsp
             rec["rpc_us"] += wall
         stats = {
+            "pinned_bytes": self.pinned,
+            "draft_int8": self.layout.draft and self.layout.draft_int8,
+            "dense_layers": len(self.dense),
+            "expert_layers": len(self.packed),
             "context": self.layout.context,
             "kv": self.layout.mode,
             "target_kv_bytes": self.layout.target,
@@ -239,13 +279,17 @@ if __name__ == "__main__":
     ap.add_argument("--hmx-experts", action="store_true")
     ap.add_argument("--kv", choices=MODES, default="fp16")
     ap.add_argument("--context", type=int, default=1024)
+    ap.add_argument(
+        "--resident", type=int, default=0, help="extra MiB for persistent weights"
+    )
+    ap.add_argument("--draft-int8", action="store_true")
     args = ap.parse_args()
     try:
-        layout = Layout(args.context, args.kv, bool(args.draft))
+        layout = Layout(args.context, args.kv, bool(args.draft), args.draft_int8)
     except ValueError as e:
         ap.error(str(e))
     with HTP(layout.mib) as s:
-        m = Ghost(s, args.hmx_experts, layout)
+        m = Ghost(s, args.hmx_experts, layout, args.resident)
         ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
         out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
         print(m.tok.decode(out, skip_special_tokens=True))

@@ -72,3 +72,15 @@ if __name__ == "__main__":
         for i in range(10):
             print(s.run(0), x[:3])
             np.testing.assert_array_equal(x, np.arange(32) + i + 1)
+
+
+def attach(session, size):
+    """Map a bank for the lifetime of the arena. Discard views before close."""
+    if not session.addr or size % 4096 or not 4096 <= size < 2**31:
+        raise ValueError("invalid bank")
+    lib.attach_htp.argtypes = [u]
+    lib.attach_htp.restype = ct.c_void_p
+    addr = lib.attach_htp(size)
+    if not addr:
+        return None
+    return np.ctypeslib.as_array((ct.c_uint8 * size).from_address(addr))

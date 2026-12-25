@@ -17,3 +17,4 @@ compiler=("$tools/bin/hexagon-clang" -mcpu=v81 -mhvx=v81 -mhvx-length=128B -mhmx
 
 mv build/next.so build/libghosthtp_skel.so
 mv build/next-host.so build/host.so
+./build-host.sh

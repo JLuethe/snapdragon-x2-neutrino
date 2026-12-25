@@ -24,6 +24,7 @@ class Layout:
     context: int = 128
     mode: str = "fp32"
     draft: bool = True
+    draft_int8: bool = False
 
     def __post_init__(self):
         if not 1 <= self.context <= 8192 or self.mode not in MODES:
@@ -42,7 +43,8 @@ class Layout:
 
     @property
     def size(self):
-        return self.target + (self.context * 3 * 8192 if self.draft else 0)
+        bank = 2 * plane(self.context, 8) if self.draft_int8 else self.context * 8192
+        return self.target + (3 * bank if self.draft else 0)
 
     @property
     def mib(self):

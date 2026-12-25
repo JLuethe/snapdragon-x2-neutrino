@@ -15,6 +15,8 @@ struct Context {
   uint8_t *base, *vtcm;
   uint32_t bytes, id;
   bool ready;
+  uint8_t *banks[48];
+  uint32_t sizes[48], count;
 };
 #include "expert.hpp"
 #include "graph.hpp"
@@ -66,6 +68,8 @@ extern "C" AEEResult ghosthtp_close(remote_handle64 h) {
     HAP_compute_res_release_cached(c->id);
     HAP_compute_res_release(c->id);
   }
+  for (unsigned i = 0; i < c->count; i++)
+    HAP_munmap2(c->banks[i], c->sizes[i]);
   if (c->base)
     HAP_munmap2(c->base, c->bytes);
   HAP_power_destroy(c);
@@ -104,7 +108,37 @@ extern "C" AEEResult ghosthtp_bind(remote_handle64 h, int32 fd, uint32 bytes,
   return 0;
 }
 
+extern "C" AEEResult ghosthtp_attach(remote_handle64 h, int32 fd, uint32 bytes,
+                                     uint32 *index) {
+  auto c = ctx(h);
+  if (!c->base || c->count >= 48 || bytes < 4096 || bytes % 4096)
+    return AEE_EBADPARM;
+  void *p = HAP_mmap2(NULL, bytes, HAP_PROT_READ | HAP_PROT_WRITE, 0, fd, 0);
+  if (!p || p == (void *)-1)
+    return AEE_ENOMEMORY;
+  *index = c->count++;
+  c->banks[*index] = (uint8_t *)p;
+  c->sizes[*index] = bytes;
+  return 0;
+}
+#include "metrics.hpp"
 static int compute(Context *c, unsigned op, unsigned bytes) {
+  if (op == 15)
+    return metrics(c);
+  if (op == 16) {
+    auto out = (unsigned *)c->base;
+    out[0] = sizeof(void *) * 8;
+    out[1] = c->count;
+    for (unsigned i = 0; i < c->count; i++) {
+      auto p = c->banks[i];
+      auto end = p + c->sizes[i] - 4;
+      invalidate(p, 32);
+      invalidate(end - 28, 32);
+      out[2 + 2 * i] = *(unsigned *)p;
+      out[3 + 2 * i] = *(unsigned *)end;
+    }
+    return 0;
+  }
   if (op == 12)
     return kv_probe(c, bytes);
   if (op == 14)

@@ -1,4 +1,5 @@
-// MSM PRIME allocation adapted from the Dory X2 port. One mapping per session.
+// MSM PRIME allocation adapted from the Dory X2 port. One arena and optional
+// read-only weight banks.
 #include "ghosthtp.h"
 #include "remote.h"
 #include <fcntl.h>
@@ -13,9 +14,22 @@ static int fd = -1, mapped;
 static remote_handle64 h;
 static size_t size;
 static void *buf;
+struct Bank {
+  int fd;
+  void *ptr;
+  uint32_t bytes;
+};
+static struct Bank banks[48];
+static unsigned nb;
 void shutdown_htp(void) {
   if (h)
     ghosthtp_close(h);
+  while (nb) {
+    struct Bank b = banks[--nb];
+    fastrpc_munmap(CDSP_DOMAIN_ID, b.fd, b.ptr, b.bytes);
+    munmap(b.ptr, b.bytes);
+    close(b.fd);
+  }
   if (mapped)
     fastrpc_munmap(CDSP_DOMAIN_ID, fd, buf, size);
   if (buf && buf != MAP_FAILED)
@@ -35,9 +49,7 @@ void shutdown_htp(void) {
       goto fail;                                                               \
     }                                                                          \
   } while (0)
-void *start_htp(uint32_t bytes, uint32_t *vtcm) {
-  if (buf)
-    return NULL;
+static void *allocate_bank(uint32_t bytes, int *out) {
   int dev = open("/dev/dri/renderD128", O_RDWR | O_CLOEXEC);
   if (dev < 0)
     return NULL;
@@ -51,13 +63,45 @@ void *start_htp(uint32_t bytes, uint32_t *vtcm) {
   struct drm_prime_handle exp = {.handle = req.handle,
                                  .flags = DRM_CLOEXEC | DRM_RDWR};
   CHECK(ioctl(dev, DRM_IOCTL_PRIME_HANDLE_TO_FD, &exp));
-  fd = exp.fd;
+  *out = exp.fd;
   close(dev);
   dev = -1;
+  void *ptr = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, *out, 0);
+  if (ptr != MAP_FAILED)
+    return ptr;
+  close(*out);
+  *out = -1;
+fail:
+  if (dev >= 0)
+    close(dev);
+  return NULL;
+}
+void *attach_htp(uint32_t bytes) {
+  if (!h || nb >= 48 || bytes < 4096 || bytes % 4096)
+    return NULL;
+  int f = -1;
+  void *p = allocate_bank(bytes, &f);
+  if (!p)
+    return NULL;
+  if (!fastrpc_mmap(CDSP_DOMAIN_ID, f, p, 0, bytes, FASTRPC_MAP_FD_DELAYED)) {
+    uint32_t index;
+    if (!ghosthtp_attach(h, f, bytes, &index) && index == nb) {
+      banks[nb++] = (struct Bank){f, p, bytes};
+      return p;
+    }
+    fastrpc_munmap(CDSP_DOMAIN_ID, f, p, bytes);
+  }
+  munmap(p, bytes);
+  close(f);
+  return NULL;
+}
+void *start_htp(uint32_t bytes, uint32_t *vtcm) {
+  if (buf)
+    return NULL;
   size = bytes;
-  buf = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-  if (buf == MAP_FAILED)
-    goto fail;
+  buf = allocate_bank(bytes, &fd);
+  if (!buf)
+    return NULL;
   struct remote_rpc_control_unsigned_module um = {.domain = CDSP_DOMAIN_ID,
                                                   .enable = 1};
   CHECK(remote_session_control(DSPRPC_CONTROL_UNSIGNED_MODULE, &um, sizeof um));
@@ -70,8 +114,6 @@ void *start_htp(uint32_t bytes, uint32_t *vtcm) {
   CHECK(ghosthtp_bind(h, fd, bytes, vtcm));
   return buf;
 fail:
-  if (dev >= 0)
-    close(dev);
   shutdown_htp();
   return NULL;
 }

@@ -158,8 +158,9 @@ struct Cache {
   void attend(int pos, int head, float *query, const float *rel,
               const float *bias, float sink) const {
     int length = full ? pos + 1 : std::min(Window, pos + 1);
-    float tau =
-        full && pos >= 8192 ? 1.f + 0.1f * logf((pos + 1) / 8192.f) : 1.f;
+    float tau = rel && full && pos >= 8192
+                    ? 1.f + 0.1f * logf((pos + 1) / 8192.f)
+                    : 1.f;
     Head q, sum;
     q.load(query);
     for (auto &x : sum.x)
@@ -172,7 +173,7 @@ struct Cache {
         Head key;
         k.get((pos - l) % slots, head, key);
         float s = key.product(q) / sqrtf(128.f);
-        if (l < Window)
+        if (rel && l < Window)
           for (int i = 0; i < 16; i++)
             s += rel[i] * bias[i * Window + l];
         s *= tau;

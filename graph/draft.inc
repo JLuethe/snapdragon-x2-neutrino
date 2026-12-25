@@ -31,10 +31,18 @@
       }
       auto p = prefix(j);
       rms(x, D, param(p + "dflare_norm"));
+#ifdef GHOST_HTP
+      auto &kv = compact ? tmp : cache[j][pos];
+#else
       auto &kv = cache[j][pos];
+#endif
       mul(p + "attn.k_proj_ctx", x, kv.key, 1024);
       mul(p + "attn.v_proj_ctx", x, kv.value, 1024);
       rope(kv.key, 8, pos, param(p + "k_norm_ctx"));
+#ifdef GHOST_HTP
+      if (compact)
+        compressed[j].write(pos, kv.key, kv.value);
+#endif
     }
     length = pos + 1;
   }
@@ -52,14 +60,30 @@
       auto p = prefix(j);
       copy_n(x, D, z);
       rms(z, D, param(p + "in_norm"));
+#ifdef GHOST_HTP
+      auto &kv = compact ? tmp : cache[j][pos];
+#else
       auto &kv = cache[j][pos];
+#endif
       mul(p + "attn.q_proj", z, q, 3072);
       mul(p + "attn.k_proj", z, kv.key, 1024);
       mul(p + "attn.v_proj", z, kv.value, 1024);
       rope(q, 24, pos, param(p + "q_norm"));
       rope(kv.key, 8, pos, param(p + "k_norm"));
+#ifdef GHOST_HTP
+      if (compact)
+        compressed[j].write(pos, kv.key, kv.value);
+#endif
 #pragma omp parallel for
       for (int h = 0; h < 24; h++) {
+#ifdef GHOST_HTP
+        if (compact) {
+          auto v = attn + h * 128;
+          copy_n(q + h * 128, 128, v);
+          compressed[j].attend(pos, h / 3, v, nullptr, nullptr, -INFINITY);
+          continue;
+        }
+#endif
         float scores[MAXT + 16];
         int off = h / 3 * 128;
         for (int t = 0; t <= pos; t++)

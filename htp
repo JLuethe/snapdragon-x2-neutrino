@@ -5,6 +5,12 @@ root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
 py="$root/venv/bin/python"
 case "${1:-}" in
   build) exec ./npu/build.sh ;;
+  serve) shift; exec "$py" npu/server.py "$@" ;;
+  native-check) exec "$py" npu/native_v81.py ;;
+  metrics) exec "$py" npu/metrics.py ;;
+  profile) exec "$py" npu/profile_v81.py ;;
+  long) shift; exec "$py" npu/long_v81.py "$@" ;;
+  sweep) shift; exec "$py" npu/sweep.py "$@" ;;
   convert) exec "$py" npu/image.py ;;
   kv-check) OPENBLAS_NUM_THREADS=1 exec "$py" npu/kv_check.py ;;
   kv-stress) exec "$py" npu/kv_stress.py ;;

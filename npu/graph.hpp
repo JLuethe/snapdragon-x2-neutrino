@@ -110,13 +110,15 @@ struct Layer {
 };
 #include "../graph/state.inc"
 static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
-                  int rows, int n, int batch) {
+                  int rows, int n, int batch, bool reuse = false) {
   auto a = (Half *)(vt + 544 * 1024);
   auto y = (Half *)(vt + 1792 * 1024);
-  memset(a, 0, n * 64);
-  for (int b = 0; b < batch; b++)
-    for (int k = 0; k < n; k++)
-      a[k / 32 * 1024 + b / 2 * 64 + 2 * (k % 32) + b % 2] = in[b][k];
+  if (!reuse) {
+    memset(a, 0, n * 64);
+    for (int b = 0; b < batch; b++)
+      for (int k = 0; k < n; k++)
+        a[k / 32 * 1024 + b / 2 * 64 + 2 * (k % 32) + b % 2] = in[b][k];
+  }
   for (int j = 0; j < rows; j += 32) {
     auto dest = (HVX_Vector *)(vt + 1152 * 1024);
     auto src = (const HVX_Vector *)(w + j * n);
@@ -134,6 +136,9 @@ static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
 }
 struct Engine {
   File f;
+  uint8_t *layers[24]{}, *experts[24][2][128]{};
+  unsigned stage = STAGE;
+  File layer_file(int i) { return {layers[i] ? layers[i] : base + stage}; }
   uint8_t *vt, *base;
   Rotation emb, head;
   Frame frames[B];
@@ -184,16 +189,27 @@ struct Engine {
         float *dst[] = {a.q, a.k, a.v, a.og, a.rel, a.y};
         y[b] = dst[k];
       }
-      dense(vt, l.m.get<Half>(keys[k]), x, y, rows[k], output ? 3072 : D,
-            batch);
+      dense(vt, l.m.get<Half>(keys[k]), x, y, rows[k], output ? 3072 : D, batch,
+            !output && k && (shared || k == 4));
     }
   }
   int layer_id() const {
     return visit < 6 ? visit : visit < 42 ? 6 + (visit - 6) % 12 : visit - 24;
   }
+  struct Attention {
+    Engine *model;
+    Layer *layer;
+    History *history;
+  };
+  static void parallel_attention(void *arg, int worker) {
+    auto &a = *(Attention *)arg;
+    auto &m = *a.model;
+    for (int b = worker; b < m.batch; b += Pool::N)
+      m.attention(*a.layer, m.frames[b], *a.history, m.pos + b);
+  }
   void begin_layer(int *ctl) {
     int i = layer_id(), blocks = (i + 5) / 6;
-    Layer l({base + STAGE}, i);
+    Layer l(layer_file(i), i);
     bool loop = visit >= 18 && visit < 42;
     auto &h = hist[visit];
     for (int b = 0; b < batch; b++) {
@@ -215,8 +231,11 @@ struct Engine {
     project(l, false, !loop && i % 6 != 5);
     for (int b = 0; b < batch; b++)
       keys(l, frames[b], h, pos + b, i % 6 == 5);
-    for (int b = 0; b < batch; b++)
-      attention(l, frames[b], h, pos + b);
+    Attention job{this, &l, &h};
+    if (batch > 1)
+      team->run(parallel_attention, &job);
+    else
+      attention(l, frames[0], h, pos);
     project(l, true, false);
     for (int b = 0; b < batch; b++) {
       auto &a = frames[b];
@@ -244,16 +263,21 @@ struct Engine {
         auto src = (const HVX_Vector *)(t.p + start * t.stride);
         for (int i = 0; i < t.stride / 4; i++)
           ((HVX_Vector *)scratch)[i] = src[i];
-        for (int row = start; row < start + 32; row++) {
-          unpack(scratch + (row - start) * t.stride, t.r, n, m.vt, out);
-          int j = c ? row : row / 2 + 1152 * (row % 2);
-          float scale = t.alpha[j] / 32;
-          for (int b = 0; b < t.count; b++) {
-            int k = t.slot[b];
-            auto &a = m.frames[t.tok[b]];
-            float v =
-                idot(out, c ? a.qh[k] : a.qin, n) * a.scale[c ? k : 8] * scale;
-            (c ? a.down[k] : a.gate[k])[j] = v;
+        // Keep two gathers in flight before consuming their VTCM rows.
+        for (int pair = start; pair < start + 32; pair += 2) {
+          for (int lane = 0; lane < 2; lane++)
+            unpack(scratch + (pair + lane - start) * t.stride, t.r, n, m.vt,
+                   out + lane * n);
+          for (int row = pair; row < pair + 2; row++) {
+            int j = c ? row : row / 2 + 1152 * (row % 2);
+            float scale = t.alpha[j] / 32;
+            for (int b = 0; b < t.count; b++) {
+              int k = t.slot[b];
+              auto &a = m.frames[t.tok[b]];
+              float v = idot(out + (row - pair) * n, c ? a.qh[k] : a.qin, n) *
+                        a.scale[c ? k : 8] * scale;
+              (c ? a.down[k] : a.gate[k])[j] = v;
+            }
           }
         }
       }
@@ -289,7 +313,7 @@ struct Engine {
   }
   int finish_layer(unsigned bytes) {
     int i = layer_id();
-    Layer l({base + STAGE}, i);
+    Layer l(layer_file(i), i);
     auto &h = hist[visit];
     auto ptr = base + EXPERT;
     for (int c = 0; c < 2; c++) {
@@ -311,12 +335,17 @@ struct Engine {
           continue;
         t.r = rates[e];
         t.stride = n * t.r / 32;
-        if (t.r < 4 || t.r > 8 || ptr + D * t.stride > base + EXPERT + bytes)
+        if (t.r < 4 || t.r > 8)
           return AEE_EBADPARM;
-        t.p = ptr;
+        t.p = experts[i][c][e];
+        if (!t.p) {
+          if (unsigned(ptr - (base + EXPERT)) + D * t.stride > bytes)
+            return AEE_EBADPARM;
+          t.p = ptr;
+          ptr += D * t.stride;
+        }
         t.alpha = alpha + e * D;
         task_count++;
-        ptr += D * t.stride;
       }
       if (approximate)
         team->run(parallel_experts, this);
@@ -359,6 +388,17 @@ struct Engine {
     visit++;
     return 0;
   }
+  struct Tail {
+    const int8_t *w, *q;
+    const float *alpha;
+    float scale, *out;
+  };
+  static void tail_rows(void *ptr, int worker) {
+    auto &a = *(Tail *)ptr;
+    for (int j = worker * 101696 / Pool::N; j < (worker + 1) * 101696 / Pool::N;
+         j++)
+      a.out[j] = idot(a.w + j * D, a.q, D) * a.scale * a.alpha[j];
+  }
   int logits(int t, float *scores) {
     auto x = taps[t - pos][3];
     alignas(128) float z[D];
@@ -367,13 +407,13 @@ struct Engine {
     float *y = raw;
     dense(vt, f.get<Half>("head.t1"), &in, &y, 32768, D, 1);
     y += 32768;
-    dense(vt, f.get<Half>("head.t2"), &in, &y, 65536, D, 1);
+    dense(vt, f.get<Half>("head.t2"), &in, &y, 65536, D, 1, true);
     alignas(128) int8_t q[D];
     float scale = quantize(z, q, D) / 32;
     auto tail = f.get<int8_t>("head.tail");
     auto alpha = f.get("head.t3_al");
-    for (int j = 0; j < 101696; j++)
-      raw[j + 98304] = idot(tail + j * D, q, D) * scale * alpha[j];
+    Tail task{tail, q, alpha, scale, raw + 98304};
+    team->run(tail_rows, &task);
     mv(f.get("head.t0_w"), x, raw + 200000, 58, D);
     auto perm = f.get<unsigned>("head.inv_perm");
     for (int j = 0; j < V; j++)
@@ -387,6 +427,10 @@ struct Draft {
     float key[1024], value[1024];
   };
   KV *cache[3]{};
+  kv::Cache compressed[3];
+  KV tmp;
+  bool compact = false;
+  float margin = 0;
   float feature[D], rec[D];
   int length = 0;
   Draft(Engine &engine) : model(engine) {}
@@ -408,8 +452,11 @@ struct Draft {
     float scores[32826], *y = scores;
     dense(model.vt, model.f.get<Half>("head.t1"), &z, &y, 32768, D, 1);
     mv(model.f.get("head.t0_w"), x, scores + 32768, 58, D);
-    return model.f.get<int>(
-        "draft.vocab_ids")[max_element(scores, scores + 32826) - scores];
+    int winner = max_element(scores, scores + 32826) - scores;
+    float high = scores[winner];
+    scores[winner] = -INFINITY;
+    margin = high - *max_element(scores, scores + 32826);
+    return model.f.get<int>("draft.vocab_ids")[winner];
   }
 #include "../graph/draft.inc"
 };
@@ -428,10 +475,11 @@ static int graph(Context *c, unsigned op) {
   if (op == 3) {
     int n = ctl[33], kb = ctl[34], vb = ctl[35], use_draft = ctl[36];
     if (n < 1 || n > MAXT || !kv::valid(kb) || !kv::valid(vb) ||
-        use_draft < 0 || use_draft > 1)
+        use_draft < 0 || use_draft > 2)
       return AEE_EBADPARM;
-    unsigned need =
-        kv::Cache::total(n, kb, vb) + use_draft * 3 * n * sizeof(Draft::KV);
+    unsigned draft_bytes = use_draft == 2 ? kv::Cache::size(n, 8, 8)
+                                          : use_draft * n * sizeof(Draft::KV);
+    unsigned need = kv::Cache::total(n, kb, vb) + 3 * draft_bytes;
     if (need > c->bytes - GLOBAL_SIZE - CACHE)
       return AEE_ENOMEMORY;
     if (bytes < 4096 || bytes > GLOBAL_SIZE)
@@ -446,7 +494,11 @@ static int graph(Context *c, unsigned op) {
     auto cursor = c->base + CACHE;
     for (int j = 0; j < 48; j++)
       cursor += m->hist[j].cache.init(cursor, n, kb, vb, j % 6 == 5);
-    if (use_draft)
+    if (use_draft == 2) {
+      draft->compact = true;
+      for (auto &bank : draft->compressed)
+        cursor += bank.init(cursor, n, 8, 8, true);
+    } else if (use_draft)
       for (auto &bank : draft->cache) {
         bank = (Draft::KV *)cursor;
         cursor += n * sizeof(Draft::KV);
@@ -457,6 +509,37 @@ static int graph(Context *c, unsigned op) {
   }
   if (!c->ready)
     return AEE_EBADPARM;
+  // Bind a dense bank, or a complete packed expert layer in gu/dn order.
+  if (op == 17 && !m->batch) {
+    unsigned bank = ctl[1], layer = ctl[2], kind = ctl[3];
+    if (bank >= c->count || layer >= 24 || kind > 1 || bytes < 4096 ||
+        bytes > c->sizes[bank] || (ctl[4] & 127) ||
+        unsigned(ctl[4]) > c->sizes[bank] - bytes)
+      return AEE_EBADPARM;
+    auto p = c->banks[bank] + ctl[4];
+    invalidate(p, bytes);
+    if (!kind) {
+      m->layers[layer] = p;
+      return 0;
+    }
+    if (!m->layers[layer])
+      return AEE_EBADPARM;
+    auto file = m->layer_file(layer);
+    unsigned off = 0;
+    for (int j = 0; j < 2; j++) {
+      auto rates = file.get<unsigned>(j ? "dn.rates" : "gu.rates");
+      for (int e = 0; e < 128; e++) {
+        if (rates[e] < 4 || rates[e] > 8)
+          return AEE_EBADPARM;
+        unsigned len = D * (j ? 1152 : D) * rates[e] / 32;
+        if (off + len > bytes)
+          return AEE_EBADPARM;
+        m->experts[layer][j][e] = p + off;
+        off += len;
+      }
+    }
+    return off == bytes ? 0 : AEE_EBADPARM;
+  }
   if (op == 4) {
     int pos = ctl[1], n = ctl[2];
     if (pos < 0 || n < 1 || n > B || pos > m->limit - n ||
@@ -478,18 +561,35 @@ static int graph(Context *c, unsigned op) {
     }
     return 0;
   }
-  if (op == 5 && m->visit < 48 && m->batch && bytes >= 4096 &&
-      bytes < EXPERT - STAGE) {
-    invalidate(c->base + STAGE, bytes);
+  if ((op == 5 || op == 6 || op == 18) && m->visit < 48 && m->batch) {
+    auto start = HAP_perf_get_time_us();
+    if (op != 5) {
+      if (bytes >= STATE - EXPERT)
+        return AEE_EBADPARM;
+      invalidate(c->base + EXPERT, bytes);
+      auto compute = HAP_perf_get_time_us();
+      ctl[40] = compute - start;
+      int rc = m->finish_layer(bytes);
+      if (rc)
+        return rc;
+      start = HAP_perf_get_time_us();
+      ctl[41] = start - compute;
+      if (m->visit == 48)
+        m->committed = m->pos + m->batch;
+      if (op == 6 || m->visit == 48)
+        return 0;
+    }
+    if (!m->layers[m->layer_id()]) {
+      if (op != 5 || bytes < 4096 || bytes >= EXPERT - STAGE)
+        return AEE_EBADPARM;
+      m->stage = ctl[44] == 1 ? 257 * MB : STAGE;
+      invalidate(c->base + m->stage, bytes);
+    }
+    auto compute = HAP_perf_get_time_us();
+    ctl[42] = compute - start;
     m->begin_layer(ctl);
+    ctl[43] = HAP_perf_get_time_us() - compute;
     return 0;
-  }
-  if (op == 6 && m->visit < 48 && m->batch && bytes && bytes < STATE - EXPERT) {
-    invalidate(c->base + EXPERT, bytes);
-    int rc = m->finish_layer(bytes);
-    if (!rc && m->visit == 48)
-      m->committed = m->pos + m->batch;
-    return rc;
   }
   // Restore a prefix of only the last batch. The local rings reserve 16
   // rejected positions beyond their receptive field, so no copy is needed.
@@ -501,7 +601,7 @@ static int graph(Context *c, unsigned op) {
     draft->length = min(draft->length, keep);
     return 0;
   }
-  if (op == 9 && draft->cache[0] && m->visit == 48 &&
+  if (op == 9 && (draft->cache[0] || draft->compact) && m->visit == 48 &&
       m->f.find("draft.fuse_ch_weight")) {
     int start = ctl[1], end = ctl[2];
     if (start < m->pos || start > draft->length || end <= start ||
@@ -518,6 +618,7 @@ static int graph(Context *c, unsigned op) {
       return AEE_EBADPARM;
     invalidate(c->base + STAGE, 4 * D);
     ctl[3] = draft->step(id, depth);
+    memcpy(ctl + 45, &draft->margin, 4);
     return 0;
   }
 

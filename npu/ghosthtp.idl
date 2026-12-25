@@ -3,4 +3,5 @@
 interface ghosthtp : remote_handle64 {
  AEEResult bind(in int32 fd, in uint32 bytes, rout uint32 vtcm);
  AEEResult execute(in uint32 op, in uint32 bytes, rout uint32 micros);
+ AEEResult attach(in int32 fd, in uint32 bytes, rout uint32 index);
 };
