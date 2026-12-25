@@ -10,6 +10,8 @@ from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 from session import Session, root
 
+MODEL_ID = "JLuethe/Neutrino-2-X2"
+
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, value, status=200):
@@ -26,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "object": "list",
                     "data": [
-                        {"id": "ghostdrake", "object": "model", "owned_by": "local"}
+                        {"id": MODEL_ID, "object": "model", "owned_by": "JLuethe"}
                     ],
                 }
             )
@@ -96,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
                     "id": "cmpl-" + uuid.uuid4().hex,
                     "object": "chat.completion" if chat else "text_completion",
                     "created": int(time.time()),
-                    "model": "ghostdrake",
+                    "model": MODEL_ID,
                     "choices": [choice],
                     "usage": {
                         "prompt_tokens": len(ids),

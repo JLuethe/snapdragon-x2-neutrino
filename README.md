@@ -1,8 +1,10 @@
-# Ghostdrake
+# Neutrino-2 for Snapdragon X2
 
-Run Neutrino-2 locally on a Snapdragon X2 Elite Extreme under ARM64 Linux. Tested on an ASUS Zenbook A16 with 48 GB of shared memory. The native CPU engine runs raw completions from a single converted file. Chat, prefix caching, speculative decoding and a local HTTP API use Python around the same C++ engine.
+**Ghostdrake** runs [Neutrino-2](https://huggingface.co/FermionResearch/Neutrino-2) on ARM64 Linux. We tested it on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of shared memory. The native CPU engine runs raw completions from a single converted file. Chat, prefix caching, speculative decoding and a local HTTP API use Python around the same C++ engine.
 
 Powered by Neutrino, Fermion Research
+
+**Neutrino-2-X2** uses the model ID `JLuethe/Neutrino-2-X2`. The [Hugging Face model card](huggingface/README.md) is prepared for publication. For now, download the original weights from Fermion Research and convert them locally.
 
 ## Hexagon v81 NPU preview
 
@@ -58,7 +60,7 @@ With the INT8 file warm, a 65-second test of 64-token prompts and 32 decode step
 ./fast serve
 # From another terminal
 curl http://127.0.0.1:8098/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"model":"ghostdrake","messages":[{"role":"user","content":"What is 7 times 8?"}],"max_tokens":8}'
+  -d '{"model":"JLuethe/Neutrino-2-X2","messages":[{"role":"user","content":"What is 7 times 8?"}],"max_tokens":8}'
 ```
 
 This single-user, loopback-only server implements a greedy, non-streaming subset of the OpenAI API at `/v1/models`, `/v1/completions` and `/v1/chat/completions`. It serializes requests, keeps the last verified prefix in memory and reuses matching system and conversation tokens. Chat requires the original tokenizer and template. There is no authentication or tenant isolation. Stop with Ctrl-C.
