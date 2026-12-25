@@ -11,7 +11,7 @@ svg.focus g[data-section]{cursor:zoom-out;filter:none}.right{margin-left:auto}a.
 @media print{header,footer{display:none}body,main{height:auto;display:block}svg{height:auto}@page{size:landscape;margin:0}}
 </style>
 <header><b>GHOSTDRAKE</b><nav aria-label="Diagram sections"></nav><div class="right"><a class="file" href="Neutrino-2-X2.svg" download>SVG ↓</a><a class="file" href="Neutrino-2-X2.png" download>4K PNG ↓</a></div></header>
-<main><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 1920 1080"><title>Neutrino-2-X2 • Ghostdrake on Snapdragon X2</title><desc>Inkling-2-Mini reuses twelve middle layers three times. This diagram explains routing, weight compression, cached attention, speculative decoding and the Hexagon port.</desc><defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#30566f" opacity=".20"/></pattern><radialGradient id="bg"><stop stop-color="#182453"/><stop offset="1" stop-color="#070f20"/></radialGradient><radialGradient id="light"><stop stop-color="#7747ff" stop-opacity=".43"/><stop offset="1" stop-color="#3931c0" stop-opacity="0"/></radialGradient><linearGradient id="chip" x2="1" y2="1"><stop stop-color="#17534e"/><stop offset="1" stop-color="#081b2e"/></linearGradient><linearGradient id="band"><stop stop-color="#0d1a30"/><stop offset="1" stop-color="#09252e"/></linearGradient>
+<main><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 1920 1080"><title>Neutrino-2-X2 • Ghostdrake on Snapdragon X2</title><desc>Inkling-2-Mini reuses twelve middle layers three times. This diagram explains routing, weight compression, cached attention, speculative decoding and the Oryon CPU and Hexagon NPU ports.</desc><defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#30566f" opacity=".20"/></pattern><radialGradient id="bg"><stop stop-color="#182453"/><stop offset="1" stop-color="#070f20"/></radialGradient><radialGradient id="light"><stop stop-color="#7747ff" stop-opacity=".43"/><stop offset="1" stop-color="#3931c0" stop-opacity="0"/></radialGradient><linearGradient id="chip" x2="1" y2="1"><stop stop-color="#17534e"/><stop offset="1" stop-color="#081b2e"/></linearGradient><linearGradient id="band"><stop stop-color="#0d1a30"/><stop offset="1" stop-color="#09252e"/></linearGradient>
 <linearGradient id="ice" x2="1" y2=".4"><stop stop-color="#157eac"/><stop offset="1" stop-color="#102556"/></linearGradient>
 <linearGradient id="loop" x2="1" y2=".4"><stop stop-color="#9a70ef"/><stop offset="1" stop-color="#312270"/></linearGradient>
 <linearGradient id="out" x2="1" y2=".4"><stop stop-color="#158ca5"/><stop offset="1" stop-color="#0b4057"/></linearGradient>
@@ -731,97 +731,79 @@ svg.focus g[data-section]{cursor:zoom-out;filter:none}.right{margin-left:auto}a.
 </g>
 <g id="snapdragon">
 <rect x="825" y="798" width="1047" height="212" rx="13" fill="url(#band)" stroke="#205056" opacity="1"/>
-<text x="851" y="830" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="start" letter-spacing="1.5" fill="#5ff4c2">07   /   GHOSTDRAKE ON SNAPDRAGON X2</text>
-<text x="850" y="868" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="30" text-anchor="start" letter-spacing="0" fill="#f2f7ff">From packed weights to Hexagon v81</text>
-<text x="852" y="900" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="13" text-anchor="start" letter-spacing="1.5" fill="#5ff4c2">01</text>
-<text x="890" y="900" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Decode</text>
-<text x="988" y="900" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">Reconstruct expert weights from packed indices.</text>
-<text x="852" y="929" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="13" text-anchor="start" letter-spacing="1.5" fill="#5ff4c2">02</text>
-<text x="890" y="929" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Repack</text>
-<text x="988" y="929" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">Tile dense matrices for a 7.43 GB X2 image.</text>
-<text x="852" y="958" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="13" text-anchor="start" letter-spacing="1.5" fill="#5ff4c2">03</text>
-<text x="890" y="958" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Transfer</text>
-<text x="988" y="958" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">Stage selected blocks in shared memory via FastRPC.</text>
-<text x="852" y="987" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="13" text-anchor="start" letter-spacing="1.5" fill="#5ff4c2">04</text>
-<text x="890" y="987" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Execute</text>
-<text x="988" y="987" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">Run vector kernels on HVX and dense tiles on HMX.</text>
-<g transform="translate(1651 897)">
-<path d="M-84 -55h-20l-14 -19.25h-17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-135" cy="-74.25" r="2" fill="#48bfa8"/>
-<path d="M-55 -65 L-55 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 -55h20l14 -19.25h17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="135" cy="-74.25" r="2" fill="#48bfa8"/>
-<path d="M-55 65 L-55 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 -44h-20l-14 -15.399999999999999h-27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-145" cy="-59.400000000000006" r="2" fill="#48bfa8"/>
-<path d="M-44 -65 L-44 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 -44h20l14 -15.399999999999999h27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="145" cy="-59.400000000000006" r="2" fill="#48bfa8"/>
-<path d="M-44 65 L-44 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 -33h-20l-14 -11.549999999999999h-37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-155" cy="-44.550000000000004" r="2" fill="#48bfa8"/>
-<path d="M-33 -65 L-33 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 -33h20l14 -11.549999999999999h37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="155" cy="-44.550000000000004" r="2" fill="#48bfa8"/>
-<path d="M-33 65 L-33 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 -22h-20l-14 -7.699999999999999h-17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-135" cy="-29.700000000000003" r="2" fill="#48bfa8"/>
-<path d="M-22 -65 L-22 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 -22h20l14 -7.699999999999999h17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="135" cy="-29.700000000000003" r="2" fill="#48bfa8"/>
-<path d="M-22 65 L-22 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 -11h-20l-14 -3.8499999999999996h-27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-145" cy="-14.850000000000001" r="2" fill="#48bfa8"/>
-<path d="M-11 -65 L-11 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 -11h20l14 -3.8499999999999996h27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="145" cy="-14.850000000000001" r="2" fill="#48bfa8"/>
-<path d="M-11 65 L-11 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 0h-20l-14 0h-37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-155" cy="0" r="2" fill="#48bfa8"/>
-<path d="M0 -65 L0 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 0h20l14 0h37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="155" cy="0" r="2" fill="#48bfa8"/>
-<path d="M0 65 L0 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 11h-20l-14 3.8499999999999996h-17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-135" cy="14.850000000000001" r="2" fill="#48bfa8"/>
-<path d="M11 -65 L11 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 11h20l14 3.8499999999999996h17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="135" cy="14.850000000000001" r="2" fill="#48bfa8"/>
-<path d="M11 65 L11 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 22h-20l-14 7.699999999999999h-27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-145" cy="29.700000000000003" r="2" fill="#48bfa8"/>
-<path d="M22 -65 L22 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 22h20l14 7.699999999999999h27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="145" cy="29.700000000000003" r="2" fill="#48bfa8"/>
-<path d="M22 65 L22 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 33h-20l-14 11.549999999999999h-37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-155" cy="44.550000000000004" r="2" fill="#48bfa8"/>
-<path d="M33 -65 L33 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 33h20l14 11.549999999999999h37" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="155" cy="44.550000000000004" r="2" fill="#48bfa8"/>
-<path d="M33 65 L33 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 44h-20l-14 15.399999999999999h-17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-135" cy="59.400000000000006" r="2" fill="#48bfa8"/>
-<path d="M44 -65 L44 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 44h20l14 15.399999999999999h17" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="135" cy="59.400000000000006" r="2" fill="#48bfa8"/>
-<path d="M44 65 L44 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M-84 55h-20l-14 19.25h-27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="-145" cy="74.25" r="2" fill="#48bfa8"/>
-<path d="M55 -65 L55 -74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<path d="M84 55h20l14 19.25h27" stroke="#277569" stroke-width="1.3" fill="none" />
-<circle cx="145" cy="74.25" r="2" fill="#48bfa8"/>
-<path d="M55 65 L55 74" stroke="#5ff4c2" stroke-width="4" fill="none" />
-<rect x="-91" y="-67" width="182" height="134" rx="7" fill="#102c34" stroke="#5ff4c2" opacity="1"/>
-<rect x="-83" y="-59" width="166" height="118" rx="4" fill="url(#chip)" stroke="#3d9283" opacity="1"/>
-<text x="0" y="-31" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="15" text-anchor="middle" letter-spacing="1.5" fill="#5ff4c2">HEXAGON</text>
-<rect x="-70" y="-18" width="66" height="40" rx="4" fill="#0a2530" stroke="#3ebba0" opacity="1"/>
-<text x="-37" y="9" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="middle" letter-spacing="0" fill="#f2f7ff">HVX</text>
-<rect x="4" y="-18" width="66" height="40" rx="4" fill="#0a2530" stroke="#3ebba0" opacity="1"/>
-<text x="37" y="9" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="middle" letter-spacing="0" fill="#f2f7ff">HMX</text>
-<text x="0" y="46" font-family="Liberation Sans, Arial, sans-serif" font-weight="600" font-size="16" text-anchor="middle" letter-spacing="0" fill="#5ff4c2">4 MiB VTCM</text>
+<text x="851" y="828" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="start" letter-spacing="1.5" fill="#bc97ff">07   /   GHOSTDRAKE</text>
+<text x="850" y="864" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="30" text-anchor="start" letter-spacing="0" fill="#f2f7ff">Getting this running on Snapdragon</text>
+<text x="851" y="895" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#f2f7ff">We independently decoded the model and built two native execution paths for Snapdragon.</text>
+<text x="851" y="939" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#58e6ff">Oryon CPU</text>
+<text x="1031" y="939" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">Native C++ uses ARM NEON to process expert weights.</text>
+<path d="M1550 933h30l20 -34h20" stroke="#58e6ff" stroke-width="1.8" fill="none" />
+<circle cx="1550" cy="933" r="3" fill="#58e6ff"/>
+<text x="851" y="982" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="19" text-anchor="start" letter-spacing="0" fill="#5ff4c2">Hexagon v81 NPU</text>
+<text x="1031" y="982" font-family="Liberation Sans, Arial, sans-serif" font-weight="400" font-size="18" text-anchor="start" letter-spacing="0" fill="#a4b8d1">FastRPC sends work to HVX vector and HMX matrix kernels.</text>
+<path d="M1550 976h30l20 -28h20" stroke="#5ff4c2" stroke-width="1.8" fill="none" />
+<circle cx="1550" cy="976" r="3" fill="#5ff4c2"/>
+<g transform="translate(1724 910)">
+<path d="M-78 -70 L-78 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -60 L-103 -60" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-78 70 L-78 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -60 L103 -60" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-65 -70 L-65 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -50 L-103 -50" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-65 70 L-65 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -50 L103 -50" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-52 -70 L-52 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -40 L-103 -40" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-52 70 L-52 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -40 L103 -40" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-39 -70 L-39 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -30 L-103 -30" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-39 70 L-39 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -30 L103 -30" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-26 -70 L-26 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -20 L-103 -20" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-26 70 L-26 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -20 L103 -20" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-13 -70 L-13 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 -10 L-103 -10" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M-13 70 L-13 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 -10 L103 -10" stroke="#58e6ff" stroke-width="3" fill="none" />
+<path d="M0 -70 L0 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 0 L-103 0" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M0 70 L0 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 0 L103 0" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M13 -70 L13 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 10 L-103 10" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M13 70 L13 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 10 L103 10" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M26 -70 L26 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 20 L-103 20" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M26 70 L26 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 20 L103 20" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M39 -70 L39 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 30 L-103 30" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M39 70 L39 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 30 L103 30" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M52 -70 L52 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 40 L-103 40" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M52 70 L52 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 40 L103 40" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M65 -70 L65 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 50 L-103 50" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M65 70 L65 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 50 L103 50" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M78 -70 L78 -79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M-93 60 L-103 60" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<path d="M78 70 L78 79" stroke="#45948f" stroke-width="4" fill="none" />
+<path d="M93 60 L103 60" stroke="#5ff4c2" stroke-width="3" fill="none" />
+<rect x="-94" y="-71" width="188" height="142" rx="7" fill="#102c34" stroke="#509da4" opacity="1"/>
+<text x="0" y="-45" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="middle" letter-spacing="1.5" fill="#f2f7ff">SNAPDRAGON X2</text>
+<rect x="-83" y="-32" width="166" height="42" rx="5" fill="#0a2030" stroke="#58e6ff" opacity="1"/>
+<text x="-72" y="-5" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="17" text-anchor="start" letter-spacing="0" fill="#58e6ff">CPU</text>
+<text x="73" y="-5" font-family="Liberation Sans, Arial, sans-serif" font-weight="600" font-size="16" text-anchor="end" letter-spacing="0" fill="#f2f7ff">NEON</text>
+<rect x="-83" y="17" width="166" height="42" rx="5" fill="#0a2030" stroke="#5ff4c2" opacity="1"/>
+<text x="-72" y="44" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" font-size="17" text-anchor="start" letter-spacing="0" fill="#5ff4c2">NPU</text>
+<text x="73" y="44" font-family="Liberation Sans, Arial, sans-serif" font-weight="600" font-size="16" text-anchor="end" letter-spacing="0" fill="#f2f7ff">HVX + HMX</text>
 </g>
-<text x="1651" y="993" font-family="Liberation Sans, Arial, sans-serif" font-weight="600" font-size="16" text-anchor="middle" letter-spacing="0" fill="#a4b8d1">Zenbook A16   /   ARM64 Linux</text>
 </g>
 <g id="credits">
 <text x="50" y="1057" font-family="JetBrainsMono Nerd Font, Liberation Mono, monospace" font-weight="600" font-size="14" text-anchor="start" letter-spacing="1.5" fill="#f2f7ff">NEUTRINO-2-X2</text>

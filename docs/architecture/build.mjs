@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 const nu=readFileSync('Nu.png').toString('base64')
 const c='#58e6ff',v='#bc97ff',g='#5ff4c2',w='#f2f7ff',d='#a4b8d1',b='#2b425e',p='#f1a0f7'
-let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 1920 1080"><title>Neutrino-2-X2 • Ghostdrake on Snapdragon X2</title><desc>Inkling-2-Mini reuses twelve middle layers three times. This diagram explains routing, weight compression, cached attention, speculative decoding and the Hexagon port.</desc>'
+let svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3840" height="2160" viewBox="0 0 1920 1080"><title>Neutrino-2-X2 • Ghostdrake on Snapdragon X2</title><desc>Inkling-2-Mini reuses twelve middle layers three times. This diagram explains routing, weight compression, cached attention, speculative decoding and the Oryon CPU and Hexagon NPU ports.</desc>'
 const put=x=>svg+=x+'\n'
 const text=(x,y,s,size=18,color=w,weight=400,anchor='start',tracking=0,mono=false)=>put('<text x="'+x+'" y="'+y+'" font-family="'+(mono?'JetBrainsMono Nerd Font, Liberation Mono, monospace':'Liberation Sans, Arial, sans-serif')+'" font-weight="'+weight+'" font-size="'+size+'" text-anchor="'+anchor+'" letter-spacing="'+tracking+'" fill="'+color+'">'+s+'</text>')
 const tag=(x,y,s,color=c,size=14,anchor='start')=>text(x,y,s,size,color,600,anchor,1.5,true)
@@ -133,27 +133,29 @@ tag(51,989,'ACCEPT THE MATCHING PREFIX',g,13);tag(428,989,'ROLL BACK AND REPLACE
 end()
 start('snapdragon')
 rect(825,798,1047,212,'url(#band)','#205056',13)
-tag(851,830,'07   /   GHOSTDRAKE ON SNAPDRAGON X2',g)
-text(850,868,'From packed weights to Hexagon v81',30,w,700)
-for(let [i,line] of [
- ['01','Decode','Reconstruct expert weights from packed indices.'],
- ['02','Repack','Tile dense matrices for a 7.43 GB X2 image.'],
- ['03','Transfer','Stage selected blocks in shared memory via FastRPC.'],
- ['04','Execute','Run vector kernels on HVX and dense tiles on HMX.']].entries()){
- let y=900+i*29;tag(852,y,line[0],g,13);text(890,y,line[1],18,w,700);text(988,y,line[2],18,d)}
-put('<g transform="translate(1651 897)">')
-for(let i=0;i<11;i++){
- let a=i*11-55
- for(let s of [-1,1]){
- path('M'+s*84+' '+a+'h'+s*20+'l'+s*14+' '+a*.35+'h'+s*(17+(i%3)*10),'#277569',1.3)
- dot(s*(135+(i%3)*10),a*1.35,2,'#48bfa8')
- rule(a,s*65,a,s*74,g,4)}}
-rect(-91,-67,182,134,'#102c34',g,7);rect(-83,-59,166,118,'url(#chip)','#3d9283',4)
-tag(0,-31,'HEXAGON',g,15,'middle')
-for(let s of [-1,1]){rect(s*37-33,-18,66,40,'#0a2530','#3ebba0',4);text(s*37,9,s===-1?'HVX':'HMX',19,w,700,'middle')}
-text(0,46,'4 MiB VTCM',16,g,600,'middle')
+tag(851,828,'07   /   GHOSTDRAKE',v)
+text(850,864,'Getting this running on Snapdragon',30,w,700)
+text(851,895,'We independently decoded the model and built two native execution paths for Snapdragon.',18,w)
+for(let [i,label,details,col] of [
+ [0,'Oryon CPU','Native C++ uses ARM NEON to process expert weights.',c],
+ [1,'Hexagon v81 NPU','FastRPC sends work to HVX vector and HMX matrix kernels.',g]]){
+ const y=939+i*43
+ text(851,y,label,19,col,700)
+ text(1031,y,details,18,d)
+ path('M1550 '+(y-6)+'h30l20 '+(i?-28:-34)+'h20',col,1.8)
+ dot(1550,y-6,3,col)}
+put('<g transform="translate(1724 910)">')
+for(let i=-6;i<=6;i++){
+ for(let side of [-1,1]){
+  rule(i*13,side*70,i*13,side*79,'#45948f',4)
+  rule(side*93,i*10,side*103,i*10,i<0?c:g,3)}}
+rect(-94,-71,188,142,'#102c34','#509da4',7)
+tag(0,-45,'SNAPDRAGON X2',w,14,'middle')
+for(let [y,label,unit,col] of [[ -32,'CPU','NEON',c],[17,'NPU','HVX + HMX',g]]){
+ rect(-83,y,166,42,'#0a2030',col,5)
+ text(-72,y+27,label,17,col,700)
+ text(73,y+27,unit,16,w,600,'end')}
 end()
-text(1651,993,'Zenbook A16   /   ARM64 Linux',16,d,600,'middle')
 end()
 start('credits')
 tag(50,1057,'NEUTRINO-2-X2',w,14)
