@@ -21,7 +21,24 @@ After [building and converting](npu/README.md#setup), try a raw completion.
 ./htp 'The capital of France is' -n 7 --draft 2
 ```
 
-[Ghostdrake-KV](npu/KV.md) defaults to 1,024 positions and FP16. Use `--context 8192 --kv balanced` for 8K INT8 storage. The long-context checks use synthetic histories. Generation takes seconds per token. Use [the NPU server](npu/V81.md) for streaming chat on Hexagon. The `./fast` commands below use the CPU engine. See [tasks 184–303](npu/ROADMAP.md) for measurements and open experiments.
+The raw launcher defaults to FP16 KV at 1,024 positions. For local streaming chat, run `./htp serve`. The `./fast` commands below use the CPU engine.
+
+### Snapdragon X2 NPU results
+
+Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of shared memory running ARM64 Linux.
+
+| Test | Result | Scope |
+|---|---|---|
+| [Greedy generation](results/v81-profile.jsonl) | 0.406 → 0.443 tokens/s | Staged versus resident weights, three generated tokens |
+| [EAGLE-3 generation](results/v81-draft-int8.jsonl) | 0.531 tokens/s | Five generated tokens, two proposals accepted in one round |
+| [Sustained prompt processing](results/v81-30min.json) | 0.821 tokens/s | 1,483 input tokens in 30 min 6 s, sampled peak 62.4°C |
+| [Retrieval at 1,024 tokens](results/v81-retrieval-1k.jsonl) | “Paris” ranked first | One access-word prompt with balanced INT8 KV |
+
+Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
+
+[Ghostdrake-KV](npu/KV.md) supports 8,192 positions with balanced INT8 storage. The [131,072-position test](results/v81-pages.jsonl) used synthetic attention data in the Hexagon simulator. Real-text accuracy at that length remains unverified.
+
+[Reproduce the measurements and run the streaming server](npu/V81.md) · [Track NPU tasks 184–303](npu/ROADMAP.md)
 
 ## CPU quick start
 

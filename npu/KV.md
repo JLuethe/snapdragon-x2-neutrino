@@ -51,3 +51,5 @@ The [FP32 regression](../results/kv-reference.jsonl) uses the original 128-posit
 ## Fermion-KV status
 
 As of December 24, 2026, [Fermion's documentation](https://www.fermionresearch.com/docs/collider-kv/) describes a bundled binary and a pending standalone release. Ghostdrake's codecs and mode names are independent. The [Neutrino-2 license](https://huggingface.co/FermionResearch/Neutrino-2/blob/main/LICENSE.md) accompanies the model distribution. The standalone software terms and implementation still need review. Before claiming compatibility, obtain the release and its license, pin its version, test a separate numerical implementation against vendor vectors, then compare packed data and attention outputs on v81. No Fermion-KV equivalence or quality retention is established here.
+
+The [1,024-token retrieval test](../results/v81-retrieval-1k.jsonl) ranked the expected access word first using balanced KV. The [30-minute sample](../results/v81-30min.json) covers continued prefill on the same sequence.

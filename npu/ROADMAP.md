@@ -21,7 +21,7 @@
 | 194 | Blocked | HVX utilization counters. Worker duration alone cannot establish utilization. |
 | 195 | Done | Timed 100 empty six-worker dispatches. |
 | 196 | Trial | Thermal samples and processor cycle instrumentation. No NPU clock node was visible under devfreq. Verify cycle samples before interpreting frequency changes. |
-| 197 | Running | Continuous prefill with elapsed times, per-chunk throughput and thermal samples. |
+| 197 | Done | [30-minute prefill](../results/v81-30min.json) reached 1,483 input tokens at 0.821 tokens/s with a sampled peak of 62.4°C. |
 | 198 | Done | Host residual, RPC overhead, DSP stages and head timing for the short trace. |
 
 ## Phase 21 · Weight residency

@@ -1,0 +1,11 @@
+{
+  "revision": "2fff525704ffd48010095942adfcf5364825c128",
+  "context": 8192,
+  "kv": "balanced",
+  "pinned_bytes": 1857773568,
+  "samples": 88,
+  "tokens": 1483,
+  "elapsed_s": 1806.1507593070019,
+  "prefill_tps": 0.821083175010822,
+  "peak_c": 62.4
+}
