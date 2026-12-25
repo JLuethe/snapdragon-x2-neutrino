@@ -1,0 +1,220 @@
+"""Host transport for Ghostdrake. All target tensor math is done by the CDSP."""
+
+import argparse
+import json
+import struct
+import sys
+import time
+
+import numpy as np
+from image import Image, M, key
+from session_htp import HTP
+from tokenizers import Tokenizer
+
+
+class Ghost:
+    def __init__(self, s, hmx_experts=False):
+        if len(s.buf) != 1760 * M:
+            raise ValueError("requires 1760 MiB arena")
+        self.s = s
+        self.file = Image()
+        self.tok = Tokenizer.from_str(
+            self.file["tokenizer"].tobytes().decode()
+        ).compile()
+        self.ctl = s.buf[:4096].view("i4")
+        self.ctl[32] = int(hmx_experts)
+        self.trace = []
+        self.pos = 0
+        global_data = self.file["global"]
+        fields = {
+            a: (b, c)
+            for a, b, c in struct.iter_unpack(
+                "<III",
+                global_data[4 : 4 + 12 * int.from_bytes(global_data[:4], "little")],
+            )
+        }
+
+        def field(name, t):
+            off, n = fields[key(name)]
+            return global_data[off : off + n].view(t)
+
+        self.tier = field("embed.tier_of_tok", "u1")
+        self.row = field("embed.row_of_tok", "u4")
+        self.send(592 * M, global_data)
+        self.call(3, len(global_data))
+
+    def send(self, off, data):
+        if not self.s.addr:
+            raise RuntimeError("session closed")
+        self.s.buf[off : off + len(data)] = data
+        return off + len(data)
+
+    def call(self, op, n):
+        if not self.s.addr:
+            raise RuntimeError("session closed")
+        self.ctl[0] = n
+        dsp, wall = self.s.run(op, 4096)
+        self.trace.append([op, n, dsp, wall])
+
+    def embed(self, b, t):
+        if not 0 <= t < 200058:
+            raise ValueError("token")
+        tier = int(self.tier[t])
+        row = int(self.row[t])
+        name = ["q4_", "q3_", "tail", "t0_w"][tier]
+        n = 2304 * [2, 2, 1, 4][tier]
+        data = self.file["embed." + name][row * n : row * n + n]
+        if len(data) != n:
+            raise ValueError("bad embedding")
+        self.send(M + 9216 * b, data)
+
+    def forward(self, ids, pos=None, verbose=False):
+        if pos is None:
+            pos = self.pos
+        if not 0 <= pos <= self.pos or not 0 < len(ids) <= 17 or pos + len(ids) > 128:
+            raise ValueError("context limit")
+        if not self.s.addr:
+            raise RuntimeError("session closed")
+        self.ctl[1:3] = [pos, len(ids)]
+        self.ctl[4 : 4 + len(ids)] = ids
+        for b, t in enumerate(ids):
+            self.embed(b, t)
+        self.call(4, len(ids) * 9216)
+        visits = list(range(6)) + list(range(6, 18)) * 3 + list(range(18, 24))
+        for v, i in enumerate(visits):
+            self.s.check()
+            data = self.file[str(i)]
+            if len(data) >= 95 * M:
+                raise ValueError("oversized layer")
+            self.send(M, data)
+            self.call(5, len(data))
+            experts = sorted(set(self.ctl[64 : 64 + 8 * len(ids)].tolist()))
+            if not 8 <= len(experts) <= 128 or min(experts) < 0 or max(experts) >= 128:
+                raise RuntimeError("invalid routes")
+            at = 96 * M
+            for kind in ["gu", "dn"]:
+                for e in experts:
+                    data = self.file[f"L{i:02}.{kind}{e}"]
+                    if at + len(data) >= 352 * M:
+                        raise ValueError("oversized expert set")
+                    at = self.send(at, data)
+            self.call(6, at - 96 * M)
+            if verbose and (v < 3 or v % 6 == 5):
+                print(
+                    v,
+                    len(experts),
+                    self.trace[-2:],
+                    self.s.peak,
+                    file=sys.stderr,
+                    flush=True,
+                )
+        self.pos = pos + len(ids)
+
+    def head(self, pos):
+        if not 0 <= pos < self.pos:
+            raise ValueError(pos)
+        if not self.s.addr:
+            raise RuntimeError("session closed")
+        self.ctl[1] = pos
+        self.call(7, 0)
+        logits = self.s.buf[4096 : 4096 + 4 * 200058].view("f4").copy()
+        if not np.isfinite(logits).all() or logits.argmax() != self.ctl[3]:
+            raise RuntimeError("invalid logits")
+        return int(self.ctl[3]), logits
+
+    def propose(self, token, n):
+        if not self.file.draft:
+            raise ValueError("HTP image has no EAGLE draft")
+        if not self.s.addr:
+            raise RuntimeError("session closed")
+        self.ctl[1:3] = [min(self.draft_pos, self.pos - 1), self.pos]
+        self.s.check()
+        self.call(9, 0)
+        self.draft_pos = self.pos
+        out = []
+        for j in range(n):
+            self.embed(0, token)
+            self.ctl[1:3] = [token, j]
+            self.s.check()
+            self.call(10, 9216)
+            token = int(self.ctl[3])
+            out.append(token)
+        return out
+
+    def generate(self, ids, count=1, depth=0, verbose=False):
+        if not ids or not 1 <= count <= 128 - len(ids) or not 0 <= depth <= 16:
+            raise ValueError("invalid length")
+        if depth and not self.file.draft:
+            raise ValueError("HTP image has no EAGLE draft")
+        self.pos = self.draft_pos = 0
+        self.trace.clear()
+        start = time.perf_counter()
+        for i in range(0, len(ids), 17):
+            self.forward(ids[i : i + 17], verbose=verbose)
+        pre = time.perf_counter()
+        token, first_logits = self.head(self.pos - 1)
+        out = [token]
+        first = time.perf_counter()
+        attempted = accepted = rounds = rejects = 0
+        while len(out) < count and token not in (200006, 200010):
+            n = min(depth, count - len(out) - 1)
+            seq = [token]
+            if n:
+                seq.extend(self.propose(token, n))
+                attempted += n
+                rounds += 1
+            begin = self.pos
+            self.forward(seq)
+            for j in range(len(seq)):
+                token, _ = self.head(begin + j)
+                out.append(token)
+                if j == n or token != seq[j + 1] or token in (200006, 200010):
+                    if j < n and token != seq[j + 1]:
+                        rejects += 1
+                    # The next forward writes from this position. KV and convolution
+                    # readers only inspect positions through their current input.
+                    self.pos = begin + j + 1
+                    break
+                accepted += 1
+        end = time.perf_counter()
+        by_op = {}
+        for op, n, dsp, wall in self.trace:
+            rec = by_op.setdefault(
+                op, {"calls": 0, "bytes": 0, "dsp_us": 0, "rpc_us": 0}
+            )
+            rec["calls"] += 1
+            rec["bytes"] += n
+            rec["dsp_us"] += dsp
+            rec["rpc_us"] += wall
+        stats = {
+            "depth": depth,
+            "prompt": len(ids),
+            "tokens": len(out),
+            "prefill_tps": len(ids) / (pre - start),
+            "ttft": first - start,
+            "decode_tps": (len(out) - 1) / max(1e-9, end - first),
+            "seconds": end - start,
+            "attempted": attempted,
+            "accepted": accepted,
+            "rejected_rounds": rejects,
+            "rounds": rounds,
+            "peak": self.s.peak,
+            "profile": by_op,
+        }
+        return out, stats, first_logits
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("prompt", nargs="?", default="The capital of France is")
+    ap.add_argument("-n", type=int, default=1)
+    ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--draft", type=int, choices=range(17), default=0)
+    ap.add_argument("--hmx-experts", action="store_true")
+    args = ap.parse_args()
+    with HTP(1760) as s:
+        m = Ghost(s, args.hmx_experts)
+        ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
+        out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
+        print(m.tok.decode(out, skip_special_tokens=True))
+        print(json.dumps(stats), file=sys.stderr)

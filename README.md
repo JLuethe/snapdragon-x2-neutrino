@@ -4,7 +4,20 @@ Run Neutrino-2 locally on a Snapdragon X2 Elite Extreme under ARM64 Linux. Teste
 
 Powered by Neutrino, Fermion Research
 
-## Quick start
+## Hexagon v81 NPU preview
+
+[Ghostdrake HTP](npu/README.md) runs the Neutrino-2 target and optional EAGLE-3 draft on the X2 CDSP. It uses a separate 7.43 GB image with packed experts, HMX dense tiles and a persistent FastRPC mapping. The host handles tokenization, weight transfers and generation control. The NPU launcher fails if the backend is unavailable.
+
+After [building and converting](npu/README.md#setup), try a raw completion.
+
+```sh
+./htp 'The capital of France is' -n 2
+./htp 'The capital of France is' -n 7 --draft 2
+```
+
+This is a correctness prototype with a 128-token combined context limit. Generation takes seconds per token. The chat and server commands below use the separate CPU engine.
+
+## CPU quick start
 
 Use GCC with C++20 and OpenMP, GNU Make, nlohmann/json, PCRE2 development headers, Python (tested on 3.14) and util-linux. The launchers assume A16 CPU numbering, Linux utilization clamps and readable CPU thermal sensors.
 
@@ -54,7 +67,7 @@ Use `./fast serve --draft 2` to try speculative decoding. The three-layer NF4 dr
 
 ## Python reference
 
-Use `./run -n 8 'The capital of France is'` or `./run --chat -n 32 'Hello'` with the original weights. This path retains FP32 dense projections. The 49-token coding prompt above previously took 18.63 seconds including initialization and generated at 3.37 tok/s. Run `python verify.py` for the independent sampled layout check. GPU, Hexagon and Fermion-KV are outside this CPU implementation.
+Use `./run -n 8 'The capital of France is'` or `./run --chat -n 32 'Hello'` with the original weights. This path retains FP32 dense projections. The 49-token coding prompt above previously took 18.63 seconds including initialization and generated at 3.37 tok/s. Run `python verify.py` for the independent sampled layout check. The Python reference has no accelerators or Fermion-KV support.
 
 ## Numerical checks
 

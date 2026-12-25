@@ -18,3 +18,4 @@ micro
 perf.data*
 sme
 bandwidth
+/npu/build/

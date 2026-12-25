@@ -59,31 +59,7 @@ struct File {
     return reinterpret_cast<const T *>(it->second.p);
   }
 };
-inline float sig(float v) { return 1 / (1 + expf(-v)); }
-inline void rms(float *x, int n, const float *w = nullptr) {
-  float s = 1 / sqrtf(dot(x, x, n) / n + 1e-6f);
-  for (int i = 0; i < n; i++)
-    x[i] *= s * (w ? w[i] : 1);
-}
-inline void clip(float *x, int n, float limit, const float *w = nullptr) {
-  if (w)
-    for (int j = 0; j < n; j++)
-      x[j] *= w[j];
-  float a = limit / sqrtf(max(limit * limit, dot(x, x, n)));
-  for (int j = 0; j < n; j++)
-    x[j] *= a;
-}
-inline void soft(float *x, int n) {
-  float top = *max_element(x, x + n), z = 0;
-  for (int j = 0; j < n; j++)
-    z += x[j] = expf(x[j] - top);
-  for (int j = 0; j < n; j++)
-    x[j] /= z;
-}
-inline void mv(const float *w, const float *x, float *y, int m, int n) {
-  for (int i = 0; i < m; i++)
-    y[i] = dot(w + i * n, x, n);
-}
+#include "graph/math.inc"
 // Fuse the first two stages across four adjacent butterflies. All model
 // widths are powers of two and multiples of 16. Preserve FP32 operation order.
 inline void rotate_blocks(float *x, int rows, int n) {
@@ -110,24 +86,7 @@ struct Rotation {
   Rotation(const File &f, string prefix, string type, int groups, int width)
       : q(f.get(prefix + "Q" + type, groups * groups)),
         sg(f.get(prefix + "sg" + type, width)), g(groups), n(width / groups) {}
-  void apply(const float *x, float *y, bool inverse = false) const {
-    alignas(128) float tmp[3072];
-    for (int j = 0; j < g * n; j++)
-      tmp[j] = inverse ? x[j] : sg[j] * x[j];
-    for (int i = 0; i < g; i++) {
-      float *out = y + i * n;
-      fill_n(out, n, 0.f);
-      for (int j = 0; j < g; j++) {
-        float v = q[inverse ? j * g + i : i * g + j];
-        for (int k = 0; k < n; k++)
-          out[k] += v * tmp[j * n + k];
-      }
-    }
-    rotate_blocks(y, g, n);
-    float scale = 1 / sqrtf(n);
-    for (int j = 0; j < g * n; j++)
-      y[j] *= inverse ? scale * sg[j] : scale;
-  }
+#include "graph/rotate.inc"
 };
 struct Expert {
   const uint8_t *p;
@@ -200,72 +159,7 @@ struct Layer {
     }
   }
 };
-struct State {
-  float k[1024], v[1024], kc[1024], vc[1024], post[D], mlp[D];
-};
-struct alignas(128) Frame {
-  float cur[D], blocks[5][D], initial[D], bank[2][D], messages[4][D], mix[3][D];
-  float x[3][D], z[3][D], q[3072], k[1024], v[1024], og[3072], rel[384],
-      sink[24], ox[3072], y[D];
-  float in[D], gate[8][D], hidden[8][1152], down[8][D], scores[8], taps[4][D];
-  int ids[8];
-  int8_t qin[D], qh[8][1152];
-  float scale[9];
-};
-inline void mix(const float *const *states, int count, const float *q,
-                float *out, int nq = 1) {
-  float tmp[6][D], score[6];
-  for (int i = 0; i < count; i++) {
-    copy_n(states[i], D, tmp[i]);
-    rms(tmp[i], D);
-  }
-  for (int j = 0; j < nq; j++, out += D, q += D) {
-    for (int i = 0; i < count; i++)
-      score[i] = dot(tmp[i], q, D) / 48;
-    soft(score, count);
-    fill_n(out, D, 0.f);
-    for (int i = 0; i < count; i++)
-      for (int t = 0; t < D; t++)
-        out[t] += tmp[i][t] * score[i];
-  }
-}
-inline void residual(Frame &a, int count, const float *q, float *out,
-                     int nq = 1) {
-  const float *states[6];
-  for (int i = 0; i < count; i++)
-    states[i] = a.blocks[i];
-  states[count] = a.cur;
-  mix(states, count + 1, q, out, nq);
-}
-inline void control(const Layer &l, int idx, const float *msg, float *x) {
-  float pair[2 * D], z[64], gain[D], forget[D];
-  copy_n(x, D, pair);
-  copy_n(msg, D, pair + D);
-  rms(pair, D);
-  rms(pair + D, D);
-
-  mv(l.gate[idx][0], pair, z, 64, 2 * D);
-  mv(l.gate[idx][1], z, gain, D, 64);
-  mv(l.gate[idx][2], z, forget, D, 64);
-  for (int j = 0; j < D; j++)
-    x[j] = x[j] * (1 - tanhf(forget[j])) + msg[j] * tanhf(gain[j]);
-}
-inline void conv(State *history, int pos, float *x, int n, float *saved,
-                 const float *w, const float *dyn = nullptr) {
-  copy_n(x, n, saved);
-  for (int lag = 0; lag <= min(3, pos); lag++) {
-    const State &prior = history[pos - lag];
-    auto prev = saved == history[pos].kc     ? prior.kc
-                : saved == history[pos].vc   ? prior.vc
-                : saved == history[pos].post ? prior.post
-                                             : prior.mlp;
-    for (int j = 0; j < n; j++)
-      x[j] += prev[j] * (dyn ? w[lag * n + j] + dyn[j / 128 * 4 + lag]
-                             : w[j * 4 + 3 - lag]);
-  }
-  for (int j = 0; j < n; j++)
-    x[j] /= dyn ? 3.f : sqrtf(5);
-}
+#include "graph/state.inc"
 struct Engine {
   File f;
   Rotation emb, head;
@@ -355,108 +249,7 @@ struct Engine {
       }
     }
   }
-  void correction(Layer &l, bool output, float *x, float *y) {
-    if (!l.corr[output][0])
-      return;
-    float z[32], v[3072];
-    mv(l.corr[output][0], x, z, 32, output ? 3072 : D);
-    mv(l.corr[output][1], z, v, output ? D : 3072, 32);
-    for (int i = 0; i < (output ? D : 3072); i++)
-      y[i] += v[i];
-  }
-  void prepare(Layer &l, Frame &a, int i, int blocks, bool loop) {
-    bool full = i % 6 == 5;
-    if (i)
-      residual(a, blocks, l.s("attention_input.query"), a.mix[0], full ? 3 : 1);
-    else
-      copy_n(a.cur, D, a.mix[0]);
-    for (int j = 0; j < (full || loop ? 3 : 1); j++) {
-
-      copy_n(a.mix[full ? j : 0], D, a.x[j]);
-      if (loop)
-        control(l, j, a.messages[j], a.x[j]);
-      rms(a.x[j], D, l.norm[j]);
-      l.att.apply(a.x[j], a.z[j]);
-    }
-    mv(l.s("self_attn.sink_proj.weight"), a.x[0], a.sink, 24, D);
-  }
-  void keys(Layer &l, Frame &a, State *h, int t, bool full) {
-    correction(l, false, a.x[0], a.q);
-    for (int j = 0; j < 2; j++) {
-
-      float *x = j ? a.v : a.k;
-      float dyn[32];
-      if (full)
-        mv(l.dynamic[j], a.x[j + 1], dyn, 32, D);
-      conv(h, t, x, 1024, j ? h[t].vc : h[t].kc, l.conv_w[j],
-           full ? dyn : nullptr);
-    }
-    for (int j = 0; j < 8; j++) {
-      clip(a.k + j * 128, 128, 22.627417f);
-      rms(a.v + j * 128, 128);
-    }
-    copy_n(a.k, 1024, h[t].k);
-    copy_n(a.v, 1024, h[t].v);
-  }
-  void attention(Layer &l, Frame &a, State *h, int t) {
-    auto qs = l.s("self_attn.q_proj.norm.scale"),
-         rs = l.s("self_attn.relative_position_bias.norm.scale"),
-         rp = l.s("self_attn.relative_position_bias.proj");
-    for (int j = 0; j < 24; j++) {
-      auto q = a.q + 128 * j, r = a.rel + 16 * j;
-      clip(q, 128, 22.627417f, qs + j * 128);
-      clip(r, 16, 8, rs + j * 16);
-      float score[MAXT + 1];
-      int offset = (j / 3) * 128;
-      for (int lag = 0; lag <= t; lag++) {
-        float v = dot(q, h[t - lag].k + offset, 128) / sqrtf(128);
-        for (int k = 0; k < 16; k++)
-          v += r[k] * rp[k * 1024 + lag];
-        score[lag] = v;
-      }
-      score[t + 1] = a.sink[j];
-      soft(score, t + 2);
-      fill_n(q, 128, 0.f);
-      for (int lag = 0; lag <= t; lag++)
-        for (int k = 0; k < 128; k++)
-          q[k] += h[t - lag].v[offset + k] * score[lag];
-    }
-    for (int j = 0; j < 3072; j++)
-      a.q[j] *= sig(a.og[j]);
-    l.o.apply(a.q, a.ox);
-  }
-  void route(Layer &l, Frame &a, int i, int blocks, bool loop) {
-    if (i % 6 == 0)
-      copy_n(a.cur, D, a.blocks[blocks++]);
-    else
-      for (int j = 0; j < D; j++)
-        a.y[j] += a.cur[j];
-    copy_n(a.y, D, a.cur);
-    float x[D], p[128];
-    int ids[128];
-    residual(a, blocks, l.s("mlp_input.query"), x);
-    if (loop)
-      control(l, 3, a.messages[3], x);
-    rms(x, D, l.s("post_attention_layernorm.weight"));
-    mv(l.s("mlp.gate.weight"), x, p, 128, D);
-    auto bias = f.get("router_bias") + 128 * i;
-    for (int j = 0; j < 128; j++) {
-      ids[j] = j;
-      p[j] = sig(p[j]);
-    }
-    partial_sort(ids, ids + 8, ids + 128,
-                 [&](int a, int b) { return p[a] + bias[a] > p[b] + bias[b]; });
-    float total = 0;
-    for (int k = 0; k < 8; k++)
-      total += p[ids[k]];
-    for (int k = 0; k < 8; k++) {
-      a.ids[k] = ids[7 - k];
-      a.scores[k] = p[ids[7 - k]] * 8 / total;
-    }
-    l.gu.apply(x, a.in);
-    if (approximate)
-      a.scale[8] = quantize(a.in, a.qin, D);
-  }
+#include "graph/attention.inc"
   void experts(Layer &l, int c) {
     int n = c ? 1152 : D;
 #pragma omp parallel for schedule(static)

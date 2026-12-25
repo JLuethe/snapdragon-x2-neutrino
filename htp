@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
+py="$root/venv/bin/python"
+case "${1:-}" in
+  build) exec ./npu/build.sh ;;
+  convert) exec "$py" npu/image.py ;;
+  audit) exec "$py" npu/audit_htp.py ;;
+  rollback) exec "$py" npu/rollback.py ;;
+  smoke) exec "$py" npu/smoke_htp.py ;;
+  probe) "$py" npu/session_htp.py; "$py" npu/tile.py; exec "$py" npu/probe.py ;;
+  bench) exec "$py" npu/benchmark.py ;;
+  *) exec "$py" npu/run.py "$@" ;;
+esac
