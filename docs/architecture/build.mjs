@@ -134,11 +134,11 @@ end()
 start('snapdragon')
 rect(825,798,1047,212,'url(#band)','#205056',13)
 tag(851,828,'07   /   GHOSTDRAKE',v)
-text(850,864,'Getting this running on Snapdragon',30,w,700)
-text(851,895,'We independently decoded the model and built two native execution paths for Snapdragon.',18,w)
+text(850,864,'Neutrino-2 on Snapdragon',30,w,700)
+text(851,895,'We built our own decoder for the packed weights and two native inference paths.',18,w)
 for(let [i,label,details,col] of [
- [0,'Oryon CPU','Native C++ uses ARM NEON to process expert weights.',c],
- [1,'Hexagon v81 NPU','FastRPC sends work to HVX vector and HMX matrix kernels.',g]]){
+ [0,'Oryon CPU','C++ uses Arm Neon for expert projections.',c],
+ [1,'Hexagon v81 NPU','FastRPC calls the NPU. HVX and HMX run the kernels.',g]]){
  const y=939+i*43
  text(851,y,label,19,col,700)
  text(1031,y,details,18,d)
