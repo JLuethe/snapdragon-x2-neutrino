@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root=${GHOSTDRAKE_HOME:-"$HOME/local-ai/neutrino-x2"}
+# Limit only the inference process and its worker threads.
+export OMP_WAIT_POLICY=ACTIVE OMP_PROC_BIND=close OMP_PLACES=cores
+exec uclampset -m 0 -M 560 taskset -c 6-17 "$root/venv/bin/python" decode.py --root "$root" --threads 12 --thermal-guard "$@"
