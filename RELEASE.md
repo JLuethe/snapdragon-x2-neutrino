@@ -53,3 +53,7 @@ For streaming use `./htp serve --cache-system` on an idle CDSP. Follow the [Open
 - `python power_sample.py --seconds 300` logs the battery controller's signed power and stored energy. Evaluate energy loss only on battery during a controlled discharge. This sensor cannot isolate NPU power.
 
 Ghostdrake-KV remains independent. The firmware’s unsigned process restricts PMU access. The release does not include Fermion-KV or claim general long-context accuracy.
+
+### Open WebUI launcher
+
+With a local installation of Open WebUI, start the Ghostdrake endpoint first, then use `./open-webui-local htp` for port 8099 or `./open-webui-local cpu` for port 8100. Append `--check` to verify model discovery without starting the UI. The launcher supplies [Open WebUI connection settings](https://docs.openwebui.com/reference/env-configuration/) in the child environment, uses separate local data directories and binds the UI to 127.0.0.1 on port 8080. The placeholder key is local only. Choose temperature zero and disable streaming for the CPU endpoint.

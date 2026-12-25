@@ -1,0 +1,24 @@
+#!/bin/bash
+# Use a dedicated Open WebUI data directory with an existing local Ghostdrake server.
+set -euo pipefail
+backend=${1:-htp}
+case "$backend" in
+  htp) port=8099 ;;
+  cpu) port=8100 ;;
+  *) echo 'usage: ./open-webui-local [htp|cpu] [--check]' >&2; exit 2 ;;
+esac
+export OPENAI_API_BASE_URLS="http://127.0.0.1:$port/v1"
+export OPENAI_API_KEYS=ghostdrake-local
+export ENABLE_OLLAMA_API=false
+export DATA_DIR="${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}/webui-$backend"
+python3 - <<'PY'
+import json,os,urllib.request
+url=os.environ['OPENAI_API_BASE_URLS']+'/models'
+request=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['OPENAI_API_KEYS']})
+with urllib.request.urlopen(request,timeout=10) as response:
+    if 'Jpluethe/Neutrino-2-X2' not in {row['id'] for row in json.load(response)['data']}:
+        raise SystemExit("Ghostdrake model is missing")
+print("Verified Ghostdrake model discovery on",url)
+PY
+if [[ ${2:-} == --check ]]; then exit 0; fi
+exec open-webui serve --host 127.0.0.1 --port 8080
