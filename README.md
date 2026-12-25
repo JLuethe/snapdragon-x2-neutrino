@@ -10,6 +10,8 @@ Download [converted Ghostdrake weights and checksums](https://huggingface.co/Jpl
 
 [4K poster](docs/architecture/Neutrino-2-X2.png) · [Architecture workspace and editable files](docs/architecture/)
 
+[Download the ARM64 CPU preview](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.0) · [Installation and evaluation guide](RELEASE.md)
+
 ## Quick install
 
 On a configured Snapdragon X2 Linux system, run `./install` and then `./ghostdrake-x2 'The capital of France is'`. The installer selects a backend and verifies a preconverted model. See the [release guide](RELEASE.md) for prerequisites, CPU binaries, the standalone C++ server, Open WebUI and validation commands.
@@ -37,6 +39,12 @@ Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of 
 | [EAGLE-3 generation](results/v81-draft-int8.jsonl) | 0.531 tokens/s | Five generated tokens, two proposals accepted in one round |
 | [Sustained prompt processing](results/v81-30min.json) | 0.821 tokens/s | 1,483 input tokens in 30 min 6 s, sampled peak 62.4°C |
 | [Access-word retrieval](results/v81-retrieval-2k.jsonl) | “Paris” ranked first at 1,024 tokens and 59th at 2,048 | One cumulative sequence with balanced INT8 KV |
+
+The [legacy retrieval probe](npu/V81.md#retrieval-control) included the earlier unanswered query followed by the first word of the filler. Both CPU and NPU predicted that word at 2K. This limits what the miss tells us about cache quality.
+
+In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The NPU control is pending.
+
+The first [CPU quality pilot](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/quality-pilot.jsonl) scored 2/10 on the first ten GSM8K test examples. We disabled thinking and asked for the final number. Five outputs reached the 160-token cap. Fermion reports [96.36% on GSM8K](https://www.fermionresearch.com/research/neutrino-2/). Our sample and scoring protocol differ, so this diagnostic cannot estimate accuracy retention.
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 

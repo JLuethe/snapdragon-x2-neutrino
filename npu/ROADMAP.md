@@ -76,7 +76,7 @@
 | 234 | Done | Decode a pair into VTCM and immediately dot with all routed activations. |
 | 235 | Done | Gate and up share a pass through interleaved rows. |
 | 236 | Trial | Nonlinearity, rotation and quantization share the RPC. A temporary activation remains. |
-| 237 | Done | Paired rows in six-worker kernel. |
+| 237 | Done | Paired rows in six-worker kernel. The additional shared activation path has [128 exact simulator products](../results/v81-pair.jsonl). Device timings are queued. |
 | 238 | Trial | Even row division and parallel vocabulary tail. Per-worker balance remains unmeasured. |
 | 239 | Done | Direct HVX scatter into HMX tiles measured for all five rates. |
 | 240 | Trial | Select exact INT8 rows from the private expanded image. |
@@ -137,7 +137,7 @@
 | Task | State | Evidence or remaining work |
 |---|---|---|
 | 277 | Done | Expected token ranked first at 1,024 tokens. See [device trace](../results/v81-retrieval-1k.jsonl). |
-| 278 | Trial | [2,048-token retrieval miss](../results/v81-retrieval-2k.jsonl). The expected token ranked 59th. Cause unknown. |
+| 278 | Trial | [2,048-token retrieval miss](../results/v81-retrieval-2k.jsonl). The expected token ranked 59th. The legacy prompt inadvertently supplied a competing continuation. Matched controls are queued. |
 | 279 | Running | Cumulative 4,096-token probe. |
 | 280 | Queued | Cumulative 8,192-token probe. |
 | 281 | Trial | 4,096-token pages for eight global histories. |
@@ -171,5 +171,5 @@
 | Task | State | Evidence or remaining work |
 |---|---|---|
 | 301 | Done | C++ drives target visits, draft generation, verification, rollback and token callbacks. Python initializes the model and handles text. |
-| 302 | Trial | Persistent server with native inference and Python transport. Standalone C++ HTTP daemon remains open. |
+| 302 | Trial | The standalone [C++ CPU daemon](../ghostd.cpp) passed local requests. The [native NPU build](daemon.hpp) passed offline loading. Device HTTP checks are queued. |
 | 303 | Done | Loopback OpenAI-compatible greedy subset with streaming, persistent weights and live continuation reuse. |

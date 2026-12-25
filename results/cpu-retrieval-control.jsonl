@@ -1,0 +1,1 @@
+{"length": 2048, "kv": "fp32", "backend": "cpu", "single_query": true, "token": 152717, "expected": 152717, "rank": 1, "seconds": 251.39610882300258, "peak": 76.4}

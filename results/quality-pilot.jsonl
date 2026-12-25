@@ -1,0 +1,12 @@
+{"suite": "text_probe", "tokens": 19, "perplexity": 30.929331257962726}
+{"suite": "gsm", "case": 0, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "gsm", "case": 1, "budget": 160, "correct": true, "tokens": 4, "eos": true}
+{"suite": "gsm", "case": 2, "budget": 160, "correct": true, "tokens": 5, "eos": true}
+{"suite": "gsm", "case": 3, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "gsm", "case": 4, "budget": 160, "correct": false, "tokens": 2, "eos": true}
+{"suite": "gsm", "case": 5, "budget": 160, "correct": false, "tokens": 2, "eos": true}
+{"suite": "gsm", "case": 6, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "gsm", "case": 7, "budget": 160, "correct": false, "tokens": 2, "eos": true}
+{"suite": "gsm", "case": 8, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "gsm", "case": 9, "budget": 160, "correct": false, "tokens": 160, "eos": false}
+{"suite": "gsm", "evaluated": 10, "skipped": 0, "correct": 2, "score": 0.2}

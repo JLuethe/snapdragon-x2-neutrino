@@ -35,6 +35,8 @@ Each `.x2` file contains the same Neutrino-2 model and [EAGLE-3 draft](https://h
 
 ## Run locally
 
+[Ghostdrake v0.2.0](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.0) includes ARM64 Linux CPU binaries. The [source installer](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/RELEASE.md) selects a backend and verifies the downloaded files. Build Hexagon support locally with the SDK.
+
 Follow the [runtime setup](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup) for the ARM64 Linux dependencies and Hexagon toolchain. Skip the original weight downloads and conversion steps. From the Ghostdrake checkout with the Hugging Face CLI installed, run the following commands.
 
 ```sh
@@ -61,6 +63,12 @@ Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of 
 | [EAGLE-3 generation](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-draft-int8.jsonl) | 0.531 tokens/s | Five generated tokens, two proposals accepted in one round |
 | [Sustained prompt processing](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-30min.json) | 0.821 tokens/s | 1,483 input tokens in 30 min 6 s, sampled peak 62.4°C |
 | [Access-word retrieval](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-retrieval-2k.jsonl) | “Paris” ranked first at 1,024 tokens and 59th at 2,048 | One cumulative sequence with balanced INT8 KV |
+
+The [original 2K retrieval test](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/V81.md#retrieval-control) contained an earlier unanswered query immediately followed by filler text. Both the CPU and NPU predicted the first word of that filler. This result cannot isolate the effect of cache precision.
+
+In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The NPU control is pending.
+
+The first [CPU quality pilot](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/quality-pilot.jsonl) scored 2/10 on the first ten GSM8K test examples. We disabled thinking and asked for the final number. Five outputs reached the 160-token cap. Fermion reports [96.36% on GSM8K](https://www.fermionresearch.com/research/neutrino-2/). Our sample and scoring protocol differ, so this diagnostic cannot estimate accuracy retention.
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 
