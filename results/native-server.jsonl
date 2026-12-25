@@ -1,0 +1,3 @@
+{"chat": false, "cached": 0, "choice": {"finish_reason": "length", "index": 0, "text": " Paris."}}
+{"chat": false, "cached": 4, "choice": {"finish_reason": "length", "index": 0, "text": " Paris."}}
+{"chat": true, "cached": 0, "choice": {"finish_reason": "length", "index": 0, "message": {"content": "The capital", "role": "assistant"}}}

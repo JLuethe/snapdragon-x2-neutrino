@@ -1,0 +1,1 @@
+{"cpu_npu": {"top1_match": true, "top5_overlap": 5, "rmse": 0.2910343405963144, "total_variation": 0.024097067909928712}, "cpu_python": {"top1_match": true, "top5_overlap": 5, "rmse": 0.2820878431605505, "total_variation": 0.02599206186119847}, "npu_python": {"top1_match": true, "top5_overlap": 5, "rmse": 0.09919944187138306, "total_variation": 0.011271250706354954}}

@@ -13,9 +13,9 @@ struct BPE {
   pcre2_code *regex;
   pcre2_match_data *match;
   static uint64_t pairkey(int a, int b) { return ((uint64_t)a << 32) | b; }
-  BPE(File &f) : pieces(V) {
+  template<class Image> BPE(Image &f) : pieces(V) {
     auto span = f.entries.at("tokenizer");
-    auto t = json::parse(span.p, span.p + span.bytes);
+    json t = json::parse(span.p, span.p + span.bytes);
     string pattern = t["pre_tokenizer"]["pretokenizers"][0]["pattern"]["Regex"];
     int err;
     PCRE2_SIZE offset;
@@ -137,6 +137,7 @@ static int sample(const vector<float> &scores, float temperature,
     weights[i] = exp((scores[order[i]] - scores[order[0]]) / temperature);
   return order[discrete_distribution<int>(weights, weights + K)(rng)];
 }
+#ifndef GHOST_SERVER
 int main(int argc, char **argv) try {
   if (argc < 3 || argc > 7) {
     cerr << "Usage: ghost FILE PROMPT [COUNT] [THREADS] [TEMPERATURE] [SEED]\n";
@@ -184,3 +185,4 @@ int main(int argc, char **argv) try {
   cerr << e.what() << endl;
   return 1;
 }
+#endif

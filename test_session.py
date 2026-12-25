@@ -29,7 +29,7 @@ class SessionTests(unittest.TestCase):
     def setUp(self):
         s = Session.__new__(Session)
         s.tokens = []
-        s.taps = np.zeros((1024, 1))
+        s.taps = np.zeros((2048, 1))
         s.batch = 4
         s.usual = 0.0
         s.draft_pos = 0
@@ -65,7 +65,7 @@ class SessionTests(unittest.TestCase):
 
     def test_limit(self):
         with self.assertRaises(ValueError):
-            self.s.generate([0] * 1024, 1)
+            self.s.generate([0] * 2048, 1)
 
     def test_expert_expansion(self):
         rng = np.random.default_rng(5)

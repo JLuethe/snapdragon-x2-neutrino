@@ -15,9 +15,12 @@ case "${1:-}" in
       "npu/build/test-$name"
     done ;;
   serve) shift; exec "$py" npu/server.py "$@" ;;
+  native-serve) shift; export ADSP_LIBRARY_PATH="$PWD/npu/build;${ADSP_LIBRARY_PATH:-}"; exec ./npu/build/ghostd "$root/neutrino-x2-htp.x2" "$@" ;;
   native-check) exec "$py" npu/native_v81.py ;;
   verify) exec "$py" npu/verify_v81.py ;;
   hot-check) exec "$py" npu/hot_check.py ;;
+  tune) exec "$py" npu/tune.py ;;
+  retrieval-check) exec "$py" npu/controls.py ;;
   metrics) exec "$py" npu/metrics.py ;;
   concurrent) exec "$py" npu/concurrent.py ;;
   precision) OPENBLAS_NUM_THREADS=1 exec "$py" npu/precision.py ;;

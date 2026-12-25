@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root="${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}"
+layout=$(cat "$root/selected-layout")
+case "$layout" in
+  htp|resident) export GHOSTDRAKE_HTP_IMAGE="$root/neutrino-x2-$layout.x2"; exec ./htp "$@" ;;
+  packed|index16|int8) export LAYOUT="$layout"; if [[ ${1:-} == serve || ${1:-} == chat ]]; then exec ./fast "$@" --layout "$layout"; fi; exec ./fast "$@" ;;
+  *) echo "Run ./install to select a model." >&2; exit 1 ;;
+esac

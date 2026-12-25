@@ -77,6 +77,8 @@ def progress(folder):
             "kv",
             "profile",
             "overlap",
+            "tune",
+            "controls",
             "concurrent",
             "pages",
             "hot",
@@ -94,11 +96,20 @@ def progress(folder):
         "kv": 72,
         "profile": 290,
         "overlap": 4,
+        "tune": 8,
+        "controls": 6,
         "concurrent": 7,
         "pages": 5,
         "hot": 1,
         "verify": 6,
     }
+    result["retrieval_controls"] = load(folder / "controls.jsonl")
+    tuning = load(folder / "tune.jsonl")
+    if [r["tuning"] for r in tuning] == [0, 1, 2, 3, 3, 2, 1, 0]:
+        result["tuned_decode_tps"] = {
+            str(i): sum(r["decode_tps"] for r in tuning if r["tuning"] == i) / 2
+            for i in range(4)
+        }
     overlap = load(folder / "overlap.jsonl")
     if [r["overlap"] for r in overlap] == [False, True, True, False]:
         result["overlap_speedup"] = sum(
@@ -114,11 +125,27 @@ def progress(folder):
             not result["retrieval_misses"]
             and result["prefill_agrees"]
             and not result["mismatches"]
+            and all(r["rank"] == 1 for r in result["retrieval_controls"])
             and all(r["match"] for r in load(folder / "verify.jsonl"))
         )
         if result["complete"]
         else None
     )
+    extended = load(folder / "extended.jsonl")
+    if extended:
+        result["extended"] = {
+            "last": extended[-1],
+            "retrieval": [r for r in extended if "rank" in r],
+        }
+    result["quality"] = {}
+    for name in ("quality", "full-quality"):
+        records = load(folder.parent / f"{name}.jsonl")
+        if records:
+            result["quality"][name] = {
+                "cases": sum("case" in r for r in records),
+                "completed_suites": [r for r in records if "evaluated" in r],
+                "last": records[-1],
+            }
     return result
 
 

@@ -187,6 +187,11 @@ class ValidationTests(unittest.TestCase):
                     for i in (False, True, True, False)
                 ],
             )
+            save(
+                "tune",
+                [{"tuning": i, "decode_tps": 1} for i in [0, 1, 2, 3, 3, 2, 1, 0]],
+            )
+            save("controls", [{"rank": 1}] * 6)
             status = progress(folder)
             self.assertEqual(status["overlap_speedup"], 1.5)
             self.assertTrue(status["complete"])

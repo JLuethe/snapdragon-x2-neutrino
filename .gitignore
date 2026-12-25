@@ -19,3 +19,4 @@ perf.data*
 sme
 bandwidth
 /npu/build/
+/ghostd

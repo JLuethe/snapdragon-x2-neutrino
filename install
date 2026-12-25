@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export GHOSTDRAKE_HOME="${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}"
+v="$GHOSTDRAKE_HOME/venv"
+if [[ ! -x "$v/bin/python" ]]; then python3 -m venv "$v"; fi
+if "$v/bin/python" -m pip --version >/dev/null 2>&1; then
+  "$v/bin/python" -m pip install -r requirements.txt huggingface_hub
+else
+  uv pip install --python "$v/bin/python" -r requirements.txt huggingface_hub
+fi
+exec "$v/bin/python" install_model.py "$@"

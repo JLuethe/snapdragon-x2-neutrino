@@ -1,0 +1,2 @@
+{"length": 1024, "kv": "fp32", "backend": "cpu", "token": 152717, "expected": 152717, "rank": 1, "seconds": 115.38971855699856, "peak": 57.5}
+{"length": 2048, "kv": "fp32", "backend": "cpu", "token": 1897, "expected": 152717, "rank": 39, "seconds": 247.37884346299688, "peak": 64.1}

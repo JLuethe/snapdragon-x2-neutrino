@@ -13,7 +13,7 @@
 #include <vector>
 using namespace std;
 using json = nlohmann::json;
-constexpr int D = 2304, V = 200058, MAXT = 1024, B = 64;
+constexpr int D = 2304, V = 200058, MAXT = 2048, B = 64;
 struct File {
   struct Span {
     const uint8_t *p;
@@ -310,7 +310,7 @@ struct Engine {
       keys(l, frames[b], h, pos + b, i % 6 == 5);
 #pragma omp parallel for if (batch > 1)
     for (int b = 0; b < batch; b++)
-      attention(l, frames[b], h, pos + b);
+      attention(l, frames[b], h, pos + b, i % 6 == 5);
     project(l, batch, true, false);
     for (int b = 0; b < batch; b++) {
       auto &a = frames[b];

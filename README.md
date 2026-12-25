@@ -10,6 +10,10 @@ Download [converted Ghostdrake weights and checksums](https://huggingface.co/Jpl
 
 [4K poster](docs/architecture/Neutrino-2-X2.png) · [Architecture workspace and editable files](docs/architecture/)
 
+## Quick install
+
+On a configured Snapdragon X2 Linux system, run `./install` and then `./ghostdrake-x2 'The capital of France is'`. The installer selects a backend and verifies a preconverted model. See the [release guide](RELEASE.md) for prerequisites, CPU binaries, the standalone C++ server, Open WebUI and validation commands.
+
 ## Hexagon v81 NPU preview
 
 [Ghostdrake HTP](npu/README.md) runs the Neutrino-2 target and optional EAGLE-3 draft on the X2 CDSP. It uses a separate 7.43 GB image with packed experts, HMX dense tiles and a persistent FastRPC mapping. The host handles tokenization, weight transfers and generation control. The NPU launcher fails if the backend is unavailable.
@@ -61,7 +65,7 @@ python convert.py --root "$D" int8
 ./fast chat --draft 2 -n 24 'What is 7 times 8?'
 ```
 
-Skip the last command if you omitted the draft. The standalone command is `./ghost FILE PROMPT [COUNT] [THREADS] [TEMPERATURE] [SEED]`. It includes byte-level BPE, greedy decoding and optional top-40 sampling with positive temperature. Use `./fast` for process affinity and thermal management. Defaults are CPUs 6–17, 12 OpenMP threads and a utilization clamp of 560/1024. Inference stops on a sampled CPU temperature of 88°C. Temperatures can rise between checks. Total context is limited to **1,024 tokens**, including output.
+Skip the last command if you omitted the draft. The standalone command is `./ghost FILE PROMPT [COUNT] [THREADS] [TEMPERATURE] [SEED]`. It includes byte-level BPE, greedy decoding and optional top-40 sampling with positive temperature. Use `./fast` for process affinity and thermal management. Defaults are CPUs 6–17, 12 OpenMP threads and a utilization clamp of 560/1024. Inference stops on a sampled CPU temperature of 88°C. Temperatures can rise between checks. Native CPU context is limited to **2,048 tokens**, including output.
 
 ## Choose a layout
 

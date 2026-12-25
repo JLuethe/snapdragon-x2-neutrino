@@ -45,33 +45,38 @@
     copy_n(a.v, 1024, h[t].v);
 #endif
   }
-  void attention(Layer &l, Frame &a, History &h, int t) {
+  void attention(Layer &l, Frame &a, History &h, int t, bool global = false, int first_head = 0, int end_head = 24) {
     auto qs = l.s("self_attn.q_proj.norm.scale"),
          rs = l.s("self_attn.relative_position_bias.norm.scale"),
          rp = l.s("self_attn.relative_position_bias.proj");
-    for (int j = 0; j < 24; j++) {
+    for (int j = first_head; j < end_head; j++) {
       auto q = a.q + 128 * j, r = a.rel + 16 * j;
       clip(q, 128, 22.627417f, qs + j * 128);
       clip(r, 16, 8, rs + j * 16);
 #ifdef GHOST_HTP
       h.cache.attend(t, j / 3, q, r, rp, a.sink[j], t == h.sibling);
 #else
+      const int length = global ? t + 1 : min(t + 1, 1024);
       float score[MAXT + 1];
       int offset = (j / 3) * 128;
-      for (int lag = 0; lag <= t; lag++) {
+      for (int lag = 0; lag < length; lag++) {
         float v = dot(q, h[t - lag].k + offset, 128) / sqrtf(128);
-        for (int k = 0; k < 16; k++)
-          v += r[k] * rp[k * 1024 + lag];
+        if (lag < 1024)
+          for (int k = 0; k < 16; k++)
+            v += r[k] * rp[k * 1024 + lag];
         score[lag] = v;
       }
-      score[t + 1] = a.sink[j];
-      soft(score, t + 2);
+      score[length] = a.sink[j];
+      soft(score, length + 1);
       fill_n(q, 128, 0.f);
-      for (int lag = 0; lag <= t; lag++)
+      for (int lag = 0; lag < length; lag++)
         for (int k = 0; k < 128; k++)
           q[k] += h[t - lag].v[offset + k] * score[lag];
 #endif
     }
+    if (end_head - first_head == 24) finish_attention(l, a);
+  }
+  void finish_attention(Layer &l, Frame &a) {
     for (int j = 0; j < 3072; j++)
       a.q[j] *= sig(a.og[j]);
     l.o.apply(a.q, a.ox);

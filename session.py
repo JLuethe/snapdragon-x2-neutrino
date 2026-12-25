@@ -18,7 +18,7 @@ class Session:
         self.m = Native(layout, threads, approx)
         self.tok = Tokenizer.from_file(str(root / "tokenizer.json")).compile()
         self.tokens = []
-        self.taps = np.empty((1024, 4, 2304), "f")
+        self.taps = np.empty((2048, 4, 2304), "f")
         self.draft = None
         self.batch = batch
         self.draft_pos = 0
@@ -68,7 +68,7 @@ class Session:
         return out.tolist()
 
     def generate(self, ids, count=16, depth=0, reuse=True, adaptive=True):
-        if not ids or not 1 <= count <= 1024 - len(ids) or not 0 <= depth <= 16:
+        if not ids or not 1 <= count <= len(self.taps) - len(ids) or not 0 <= depth <= 16:
             raise ValueError("invalid length")
         start = time.perf_counter()
         cached = self.prefill(ids, reuse)

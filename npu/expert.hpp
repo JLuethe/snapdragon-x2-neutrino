@@ -64,6 +64,7 @@ static int idot(const int8_t *w, const int8_t *x, int n) {
     sum = Q6_Vw_vadd_VwVw(sum, Q6_V_vror_VR(sum, i));
   return Q6_R_vextract_VR(sum, 0);
 }
+#include "dot_pair.hpp"
 static const uint8_t *stage_rows(uint8_t *vt, const uint8_t *src, int stride) {
   auto dst = (HVX_Vector *)(vt + 1840 * 1024);
   for (int i = 0; i < stride / 4; i++)

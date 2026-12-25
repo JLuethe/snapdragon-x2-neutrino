@@ -167,6 +167,7 @@ struct Engine {
   float raw[V], taps[B][4][D];
   int pos, batch, visit;
   bool approximate = true, dma = false;
+  unsigned tuning = 0;
   Pool *team;
   Engine(Context *c)
       : f{c->base + (c->bytes - GLOBAL_SIZE)}, vt(c->vtcm), base(c->base),
@@ -224,6 +225,14 @@ struct Engine {
   static void parallel_attention(void *arg, int worker) {
     auto &a = *(Attention *)arg;
     auto &m = *a.model;
+    if ((m.tuning & 1) && m.batch < Pool::N) {
+      static_assert(24 % Pool::N == 0);
+      constexpr int span = 24 / Pool::N;
+      for (int b = 0; b < m.batch; ++b)
+        m.attention(*a.layer, m.frames[b], *a.history, m.pos + b, false,
+                    worker * span, (worker + 1) * span);
+      return;
+    }
     for (int b = worker; b < m.batch; b += Pool::N)
       m.attention(*a.layer, m.frames[b], *a.history, m.pos + b);
   }
@@ -252,7 +261,10 @@ struct Engine {
     for (int b = 0; b < batch; b++)
       keys(l, frames[b], h, pos + b, i % 6 == 5);
     Attention job{this, &l, &h};
-    if (batch > 1)
+    if ((tuning & 1) && batch < Pool::N) {
+      team->run(parallel_attention, &job);
+      for (int b = 0; b < batch; b++) finish_attention(l, frames[b]);
+    } else if (batch > 1)
       team->run(parallel_attention, &job);
     else
       attention(l, frames[0], h, pos);
@@ -281,6 +293,19 @@ struct Engine {
       for (int lane = 0; lane < 2; lane++)
         unpack_kernel<R>(packed + (pair + lane - start) * t.stride, t.r, n, vt,
                          out + lane * n);
+      if (tuning & 2) {
+        for (int b = 0; b < t.count; b++) {
+          int k = t.slot[b], sums[2];
+          auto &a = frames[t.tok[b]];
+          dot_pair(out, c ? a.qh[k] : a.qin, n, sums);
+          for (int lane = 0; lane < 2; lane++) {
+            int j = c ? pair + lane : pair / 2 + 1152 * lane;
+            (c ? a.down[k] : a.gate[k])[j] =
+                sums[lane] * a.scale[c ? k : 8] * (t.alpha[j] / 32);
+          }
+        }
+        continue;
+      }
       for (int row = pair; row < pair + 2; row++) {
         int j = c ? row : row / 2 + 1152 * (row % 2);
         float scale = t.alpha[j] / 32;
@@ -614,6 +639,11 @@ static int graph(Context *c, unsigned op) {
   }
   if (!c->ready)
     return AEE_EBADPARM;
+  if (op == 28 && (!m->batch || m->visit == 48)) {
+    if (unsigned(ctl[1]) > 3) return AEE_EBADPARM;
+    m->tuning = ctl[1];
+    return 0;
+  }
   if (op == 25 && m->maximum == m->limit && (!m->batch || m->visit == 48)) {
     unsigned bank = ctl[1], count = ctl[2];
     constexpr unsigned gu = D * D, dn = D * 1152;
