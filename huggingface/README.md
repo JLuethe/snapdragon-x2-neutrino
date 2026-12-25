@@ -1,4 +1,7 @@
 ---
+license: other
+license_name: fermion-community-license-1.1
+license_link: https://huggingface.co/Jpluethe/Neutrino-2-X2/blob/main/LICENSE.md
 base_model: FermionResearch/Neutrino-2
 pipeline_tag: text-generation
 tags:
@@ -18,16 +21,35 @@ Powered by Neutrino, Fermion Research
 
 [![Neutrino-2 architecture and Snapdragon X2 implementation](https://raw.githubusercontent.com/JLuethe/snapdragon-x2-neutrino/main/docs/architecture/preview.png)](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/docs/architecture/Neutrino-2-X2.png)
 
+## Download one Ghostdrake image
+
+Each `.x2` file contains the same Neutrino-2 model and [EAGLE-3 draft](https://huggingface.co/FermionResearch/Neutrino-2-Draft) in a different runtime layout. Start with **neutrino-x2-htp.x2** for Snapdragon X2 NPU inference. These custom memory-mapped images require Ghostdrake. No local weight conversion is needed.
+
+| File | Size | Intended use |
+|---|---:|---|
+| [`neutrino-x2-htp.x2`](https://huggingface.co/Jpluethe/Neutrino-2-X2/resolve/main/neutrino-x2-htp.x2) | 7.43 GB | Hexagon v81 NPU, default layout |
+| [`neutrino-x2-resident.x2`](https://huggingface.co/Jpluethe/Neutrino-2-X2/resolve/main/neutrino-x2-resident.x2) | 7.43 GB | Hexagon v81 NPU, experimental GHOSTHT2 directory |
+| [`neutrino-x2-packed.x2`](https://huggingface.co/Jpluethe/Neutrino-2-X2/resolve/main/neutrino-x2-packed.x2) | 7.43 GB | ARM64 CPU, packed expert codes |
+| [`neutrino-x2-index16.x2`](https://huggingface.co/Jpluethe/Neutrino-2-X2/resolve/main/neutrino-x2-index16.x2) | 15.57 GB | ARM64 CPU, expanded 16-bit indices |
+| [`neutrino-x2-int8.x2`](https://huggingface.co/Jpluethe/Neutrino-2-X2/resolve/main/neutrino-x2-int8.x2) | 27.80 GB | ARM64 CPU, expanded signed 8-bit expert rows |
+
 ## Run locally
 
-This repository hosts the model card only. Download the [original weights](https://huggingface.co/FermionResearch/Neutrino-2/tree/main) and follow the [Hexagon setup guide](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup) to build Ghostdrake and convert the weights locally. The NPU image occupies 7.43 GB. The optional [EAGLE-3 draft](https://huggingface.co/FermionResearch/Neutrino-2-Draft) must be present during conversion to enable speculation.
-
-From the runtime checkout, try a short completion or start the loopback server on port 8099.
+Follow the [runtime setup](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup) for the ARM64 Linux dependencies and Hexagon toolchain. Skip the original weight downloads and conversion steps. From the Ghostdrake checkout with the Hugging Face CLI installed, run the following commands.
 
 ```sh
+export GHOSTDRAKE_HOME="$HOME/local-ai/neutrino-x2"
+hf download Jpluethe/Neutrino-2-X2 neutrino-x2-htp.x2 tokenizer.json chat_template.jinja LICENSE.md NOTICE LICENSE-APACHE-2.0.txt SHA256SUMS --local-dir "$GHOSTDRAKE_HOME"
+(cd "$GHOSTDRAKE_HOME" && grep "  neutrino-x2-htp.x2$" SHA256SUMS | sha256sum --check)
+./htp build
 ./htp 'The capital of France is' --resident 2100 --kv balanced -n 2
-./htp serve
 ```
+
+Use `./htp serve` for the local API. For the experimental resident image, replace the filename in both the download and checksum commands and set `GHOSTDRAKE_HTP_IMAGE` to its absolute path. For CPU images, follow the [CPU build instructions](https://github.com/JLuethe/snapdragon-x2-neutrino#cpu-quick-start) and set `LAYOUT` to the filename suffix when using `./fast`.
+
+## Conversion notes
+
+We converted Fermion Research's Neutrino-2 and its speculative head into aligned Ghostdrake containers. The conversion reorders projections, stores dense matrices in runtime-specific layouts and packages the tokenizer and draft. CPU variants differ in expert expansion. The NPU images use HMX tiles and packed expert streams. GHOSTHT2 also reorganizes the directory and removes a redundant vocabulary table. No training or fine-tuning was performed.
 
 ## Snapdragon X2 NPU results
 
@@ -38,7 +60,7 @@ Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of 
 | [Greedy generation](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-profile.jsonl) | 0.406 → 0.443 tokens/s | Staged versus resident weights, three generated tokens |
 | [EAGLE-3 generation](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-draft-int8.jsonl) | 0.531 tokens/s | Five generated tokens, two proposals accepted in one round |
 | [Sustained prompt processing](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-30min.json) | 0.821 tokens/s | 1,483 input tokens in 30 min 6 s, sampled peak 62.4°C |
-| [Retrieval at 1,024 tokens](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-retrieval-1k.jsonl) | “Paris” ranked first | One access-word prompt with balanced INT8 KV |
+| [Access-word retrieval](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-retrieval-2k.jsonl) | “Paris” ranked first at 1,024 tokens and 59th at 2,048 | One cumulative sequence with balanced INT8 KV |
 
 Keeping all 24 dense layers and three packed expert layers mapped reduced host staging by 86.7% per decode token. The paired test produced identical first-step logits and token IDs. Setup rose from 0.59 to 1.53 seconds. Both generation tests were short and used different cache settings.
 
@@ -46,6 +68,8 @@ Keeping all 24 dense layers and three packed expert layers mapped reduced host s
 
 [Reproduce the measurements and run the streaming server](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/V81.md) · [Track NPU tasks 184–303](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/ROADMAP.md)
 
+[Acknowledgments and credits](https://github.com/JLuethe/snapdragon-x2-neutrino#acknowledgments)
+
 ## Licensing
 
-The original Ghostdrake code uses the [MIT license](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/LICENSE). [Fermion's terms](https://huggingface.co/FermionResearch/Neutrino-2/blob/main/LICENSE.md) apply to the upstream model materials.
+The weights, tokenizer, chat template and converted derivatives are distributed under the [Fermion Community License v1.1](LICENSE.md). All recipients are bound by its terms, including eligibility, commercial use and attribution requirements. See the [upstream notice](NOTICE) and [Apache 2.0 license](LICENSE-APACHE-2.0.txt). The [MIT license](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/LICENSE) applies to the original Ghostdrake runtime code only.
