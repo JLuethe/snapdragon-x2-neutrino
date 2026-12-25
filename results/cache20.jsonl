@@ -1,0 +1,9 @@
+{"source": "reference", "policy": "lru", "budget_bytes": 67108864, "visits": 960, "hits": 0, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 0, "final_bytes": 65940480}
+{"source": "reference", "policy": "lfu", "budget_bytes": 67108864, "visits": 960, "hits": 0, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 0, "final_bytes": 67101696}
+{"source": "reference", "policy": "adaptive", "budget_bytes": 67108864, "visits": 960, "hits": 0, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 0, "final_bytes": 66852864}
+{"source": "reference", "policy": "lru", "budget_bytes": 268435456, "visits": 960, "hits": 0, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 0, "final_bytes": 268406784}
+{"source": "reference", "policy": "lfu", "budget_bytes": 268435456, "visits": 960, "hits": 7596, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 12207697920, "final_bytes": 267826176}
+{"source": "reference", "policy": "adaptive", "budget_bytes": 268435456, "visits": 960, "hits": 3201, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 5056017408, "final_bytes": 267577344}
+{"source": "reference", "policy": "lru", "budget_bytes": 536870912, "visits": 960, "hits": 8421, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 13864587264, "final_bytes": 536730624}
+{"source": "reference", "policy": "lfu", "budget_bytes": 536870912, "visits": 960, "hits": 11875, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 19329767424, "final_bytes": 536730624}
+{"source": "reference", "policy": "adaptive", "budget_bytes": 536870912, "visits": 960, "hits": 11764, "requests": 24185, "cold_bytes": 37098777600, "avoided_bytes": 19388574720, "final_bytes": 535320576}

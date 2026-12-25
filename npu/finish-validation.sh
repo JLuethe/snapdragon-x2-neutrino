@@ -9,9 +9,29 @@ while systemctl --user is-active --quiet ghostdrake-validation.service; do
 done
 [[ $(wc -l < "$out/depths.jsonl") == 72 ]]
 git rev-parse HEAD > "$out/followup-revision"
+root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
+py="$root/venv/bin/python"
+export OPENBLAS_NUM_THREADS=1 OPENBLAS_CORETYPE=ARMV8
 ./htp kv-check > "$out/kv.jsonl"
 ./htp profile > "$out/profile.jsonl"
 ./htp tune > "$out/tune.jsonl"
+if [[ ${GHOSTDRAKE_EXTENDED:-0} == 1 ]]; then
+  ./htp tune --wide > "$out/wide.jsonl"
+  "$py" npu/analysis_report.py profile "$out/profile.jsonl" > "$out/breakdown.json"
+  if [[ -s "$root/visit-v1/0.npz" ]]; then
+    cases=()
+    for i in 0 8 20 40 60; do
+      if [[ -s "$root/visit-v1/$i.npz" ]]; then cases+=("$i"); fi
+    done
+    "$py" visit_probe.py device "${cases[@]}" > "$out/visits.jsonl"
+  fi
+  if [[ -s "$root/parity-v1/099.npz" ]]; then
+    "$py" parity.py device > "$out/parity.jsonl"
+    "$py" npu/analysis_report.py routes "$out/parity.jsonl" > "$out/experts.json"
+  fi
+  ./htp long --limit 8192 --kv balanced > "$out/corrected.jsonl"
+fi
+./htp retrieval-check > "$out/controls.jsonl"
 ./htp overlap-check > "$out/overlap.jsonl"
 ./htp pages-check > "$out/pages.jsonl"
 ./htp hot-check > "$out/hot.jsonl"
@@ -19,7 +39,6 @@ git rev-parse HEAD > "$out/followup-revision"
 if [[ -x npu/build/ghostd ]]; then
   "${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}/venv/bin/python" server_check.py --htp > "$out/native-server.jsonl"
 fi
-./htp retrieval-check > "$out/controls.jsonl"
 ./htp concurrent > "$out/concurrent.jsonl"
 if [[ -f npu/build/queue/host.so && -f npu/build/queue/libghosthtp_skel.so ]]; then
   ./htp queue-check > "$out/queue.jsonl"

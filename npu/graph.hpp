@@ -285,10 +285,34 @@ struct Engine {
   } tasks[128];
   int task_count, projection;
   // Two 12 KiB banks fit sixteen rows at the maximum packed stride,
-  // plus padding for unaligned reads. Decoded pairs occupy the last 8 KiB.
+  // plus padding for unaligned reads. Each 48 KiB worker slice reserves 24 KiB for up to eight decoded rows.
+  template <int Rows, int R>
+  void grouped_rows(Task &t, int c, int n, int start, int rows, uint8_t *packed,
+                    int8_t *out) {
+    for (int base = start; base < start + rows; base += Rows) {
+      for (int lane = 0; lane < Rows; ++lane)
+        unpack_kernel<R>(packed + (base + lane - start) * t.stride, t.r, n, vt,
+                         out + lane * n);
+      for (int b = 0; b < t.count; ++b) {
+        int k = t.slot[b], sums[Rows];
+        auto &a = frames[t.tok[b]];
+        dot_rows<Rows>(out, c ? a.qh[k] : a.qin, n, sums);
+        for (int lane = 0; lane < Rows; ++lane) {
+          int row = base + lane;
+          int j = c ? row : row / 2 + 1152 * (row % 2);
+          (c ? a.down[k] : a.gate[k])[j] =
+              sums[lane] * a.scale[c ? k : 8] * (t.alpha[j] / 32);
+        }
+      }
+    }
+  }
   template <int R>
   void compute_rows(Task &t, int c, int n, int start, int rows, uint8_t *packed,
                     int8_t *out) {
+    if ((tuning >> 1) == 3)
+      return grouped_rows<8, R>(t, c, n, start, rows, packed, out);
+    if ((tuning >> 1) == 2)
+      return grouped_rows<4, R>(t, c, n, start, rows, packed, out);
     for (int pair = start; pair < start + rows; pair += 2) {
       for (int lane = 0; lane < 2; lane++)
         unpack_kernel<R>(packed + (pair + lane - start) * t.stride, t.r, n, vt,
@@ -338,7 +362,7 @@ struct Engine {
   static void parallel_experts(void *arg, int worker) {
     auto &m = *(Engine *)arg;
     int c = m.projection, n = c ? 1152 : D;
-    auto scratch = m.vt + 544 * 1024 + worker * 32768;
+    auto scratch = m.vt + 544 * 1024 + worker * 49152;
     auto out = (int8_t *)(scratch + 24576);
     for (int task = 0; task < m.task_count; task++) {
       auto &t = m.tasks[task];
@@ -639,8 +663,23 @@ static int graph(Context *c, unsigned op) {
   }
   if (!c->ready)
     return AEE_EBADPARM;
+  // Optional synchronous trace after an unchained visit. The next layer
+  // has not been staged yet, so its upload area is available here.
+  if (op == 29 && m->batch > 0 && m->batch <= B && m->visit >= 1 &&
+      m->visit <= 48 && ctl[1] == m->visit - 1) {
+    static_assert(B * TraceWidth * sizeof(float) < EXPERT - STAGE);
+    auto out = (float *)(c->base + STAGE);
+    int v = m->visit - 1;
+    for (int b = 0; b < m->batch; ++b)
+      snapshot_visit(out + b * TraceWidth, m->frames[b], m->hist[v][m->pos + b], v);
+    unsigned len = m->batch * TraceWidth * sizeof(float);
+    for (unsigned j = 0; j < len; j += 32)
+      asm volatile("dccleana(%0)" ::"r"(c->base + STAGE + j) : "memory");
+    ctl[52] = len;
+    return 0;
+  }
   if (op == 28 && (!m->batch || m->visit == 48)) {
-    if (unsigned(ctl[1]) > 3) return AEE_EBADPARM;
+    if (unsigned(ctl[1]) > 7) return AEE_EBADPARM;
     m->tuning = ctl[1];
     return 0;
   }

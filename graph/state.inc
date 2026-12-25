@@ -82,3 +82,19 @@ inline void conv(History &history, int pos, float *x, int n, float *saved,
   for (int j = 0; j < n; j++)
     x[j] /= dyn ? 3.f : sqrtf(5);
 }
+
+// Diagnostic wire order shared between native CPU and v81. Save the new
+// convolution samples, so the entire causal history can be reconstructed.
+constexpr int TraceWidth = D * 7 + 2048;
+inline void snapshot_visit(float *out, const Frame &a, const State &h, int visit) {
+  copy_n(a.cur, D, out);
+  copy_n(h.kc, 1024, out + D);
+  copy_n(h.vc, 1024, out + D + 1024);
+  copy_n(h.post, D, out + D + 2048);
+  copy_n(h.mlp, D, out + 2 * D + 2048);
+  auto messages = out + 3 * D + 2048;
+  if (visit >= 18 && visit < 42)
+    memcpy(messages, a.messages, sizeof(a.messages));
+  else
+    fill_n(messages, 4 * D, 0.f);
+}

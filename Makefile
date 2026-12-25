@@ -28,3 +28,7 @@ ghostd: ghostd.cpp ghost.cpp kernel.hpp model.hpp $(wildcard graph/*.inc) packed
 
 npu/build/ghostd: ghostd.cpp ghost.cpp model.hpp kernel.hpp npu/daemon.hpp npu/build/host.so npu/build/runtime.so
 	$(CXX) $(FLAGS) -DGHOST_NATIVE_HTP ghostd.cpp packed.cpp -lpcre2-8 -lmicrohttpd -Lnpu/build -l:runtime.so -l:host.so -Wl,-rpath,'$$ORIGIN' -o $@
+
+trace_engine.so: trace_engine.cpp engine.cpp draft.hpp kernel.hpp model.hpp $(wildcard graph/*.inc) packed.cpp expand.cpp
+	$(CXX) $(FLAGS) -fPIC -shared trace_engine.cpp packed.cpp -o $@.tmp
+	mv $@.tmp $@

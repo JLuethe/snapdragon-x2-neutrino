@@ -1,0 +1,2 @@
+{"version": 1, "image_bytes": 7427585792, "directory_load_s": 0.008211265998397721, "scan_s": 11.947410074997606, "peak_process_rss_kib": 44160, "sections": 6174, "padding_bytes": 10}
+{"version": 2, "image_bytes": 7426352896, "directory_load_s": 0.012334867002209648, "scan_s": 14.57550931500009, "peak_process_rss_kib": 42676, "sections": 6174, "padding_bytes": 10, "unchanged_sections": 6173}

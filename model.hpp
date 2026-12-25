@@ -168,6 +168,10 @@ struct Engine {
   unique_ptr<Frame[]> frames;
   int pos = 0;
   bool approximate = false;
+#ifdef GHOST_TRACE
+  float *trace = nullptr;
+  int *trace_ids = nullptr;
+#endif
   struct Group {
     int count = 0, token[B], slot[B];
   };
@@ -359,6 +363,13 @@ struct Engine {
            l.s("post_mlp_convolution.conv1d.weight"));
       for (int j = 0; j < D; j++)
         a.cur[j] += a.y[j];
+#ifdef GHOST_TRACE
+      if (trace) {
+        int slot = b * 48 + visit;
+        snapshot_visit(trace + slot * TraceWidth, a, h[pos + b], visit);
+        copy_n(a.ids, 8, trace_ids + 8 * slot);
+      }
+#endif
     }
   }
   void forward(const int *ids, int batch) {

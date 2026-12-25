@@ -419,7 +419,9 @@ class ThermalGuard:
             raise SystemExit(f"CPU reached {self.peak:.1f} C, stopping inference")
 
 
-def chat(root, question):
+def chat(root, question, effort="none"):
+    if effort not in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
+        raise ValueError("unknown thinking effort")
     source = (root / "chat_template.jinja").read_text()
     # Generation spans are only needed for training labels.
     source = source.replace("{%- generation -%}", "").replace(
@@ -428,8 +430,8 @@ def chat(root, question):
     template = ImmutableSandboxedEnvironment().from_string(source)
     return template.render(
         messages=[{"role": "user", "content": question}],
-        enable_thinking=False,
-        reasoning_effort="none",
+        enable_thinking=effort != "none",
+        reasoning_effort=effort,
         add_generation_prompt=True,
     )
 

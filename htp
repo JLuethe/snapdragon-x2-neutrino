@@ -19,7 +19,7 @@ case "${1:-}" in
   native-check) exec "$py" npu/native_v81.py ;;
   verify) exec "$py" npu/verify_v81.py ;;
   hot-check) exec "$py" npu/hot_check.py ;;
-  tune) exec "$py" npu/tune.py ;;
+  tune) shift; exec "$py" npu/tune.py "$@" ;;
   retrieval-check) exec "$py" npu/controls.py ;;
   metrics) exec "$py" npu/metrics.py ;;
   concurrent) exec "$py" npu/concurrent.py ;;

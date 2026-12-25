@@ -142,6 +142,8 @@ class Ghost:
                 self.call(5, dense)
             inval, attention = map(int, self.ctl[42:44])
             cycles = int(self.ctl[57]) & 0xFFFFFFFF
+            if getattr(self, "route_probe", None):
+                self.route_probe(self.ctl[64 : 64 + 8 * len(ids)].copy().reshape(-1, 8))
             experts = sorted(set(self.ctl[64 : 64 + 8 * len(ids)].tolist()))
             if not 8 <= len(experts) <= 128 or min(experts) < 0 or max(experts) >= 128:
                 raise RuntimeError("invalid routes")
@@ -156,8 +158,17 @@ class Ghost:
                         if at + len(data) >= 352 * M:
                             raise ValueError("oversized expert set")
                         at = self.send(at, data)
-            chained = v < 47 and visits[v + 1] in self.dense
+            probe = getattr(self, "state_probe", None)
+            chained = probe is None and v < 47 and visits[v + 1] in self.dense
             self.call(18 if chained else 6, at - 96 * M)
+            if probe is not None:
+                self.ctl[1] = v
+                self.call(29, 0)
+                size = len(ids) * (7 * 2304 + 2048) * 4
+                if self.ctl[52] != size:
+                    raise RuntimeError("unexpected snapshot length")
+                probe(self.s.buf[M : M + size].view("f4").copy().reshape(len(ids), -1))
+                self.ctl[1] = pos
             self.visits.append(
                 [
                     pos,
