@@ -22,7 +22,7 @@ case "${1:-}" in
   tune) shift; exec "$py" npu/tune.py "$@" ;;
   retrieval-check) exec "$py" npu/controls.py ;;
   metrics) exec "$py" npu/metrics.py ;;
-  concurrent) exec "$py" npu/concurrent.py ;;
+  concurrent) exec "$py" npu/concurrent_v81.py ;;
   precision) OPENBLAS_NUM_THREADS=1 exec "$py" npu/precision.py ;;
   profile) exec "$py" npu/profile_v81.py ;;
   long) shift; exec "$py" npu/long_v81.py "$@" ;;
