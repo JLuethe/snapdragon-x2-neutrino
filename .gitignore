@@ -1,0 +1,10 @@
+__pycache__/
+*.weights
+*.header
+*.part
+*.gguf
+*.safetensors
+*.json
+*.jinja
+.venv/
+models/
