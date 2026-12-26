@@ -2,6 +2,16 @@
 
 Measured on the 48 GB ASUS Zenbook A16 under ARM64 Linux. The v0.2.1 binary release covers the CPU. The Hexagon tests use a local build from source.
 
+## Final December 25 hardware results
+
+The [precision rerun](v81-precision100.jsonl) used FP32 attention projection inputs and accumulation, an expert residual pass and an FP32 cache. The first token agreed with the CPU on all 100 prompts and with Python on 98. Relative to the [original hardware run](v81-baseline100.jsonl), 11 of 12 misses recovered, case 53 remained different and case 35 became a miss. These are first-token comparisons on the same development set.
+
+The separate [64-token timing run](v81-sustained64.jsonl) used balanced KV, DMA and the lab native runtime with standard arithmetic. Each strategy received the same prompt without prefix reuse. Ordinary decoding reached 0.547 tokens/s. Fixed depth two accepted 34 of 57 proposed tokens and reached 0.496 tokens/s. Adaptive decoding accepted 1 of 18 and disabled drafting, reaching 0.481 tokens/s. The two-child tree accepted 24 of 78 and reached 0.373 tokens/s. All three matched the ordinary output exactly. [Six short verification runs](v81-verification.jsonl) also passed.
+
+The [archive retrieval run](v81-archive8k.jsonl) used a different answer and filler from the [lighthouse run](v81-balanced8k.jsonl). Both achieved rank one at all four checkpoints through 8,192 positions. The archive run averaged 0.763 input tokens/s over 10,738 seconds. The 16K–131K real-text sweep was not run.
+
+The [validation runner](../npu/phase35.sh) recorded source revision [fd38b2c](https://github.com/JLuethe/snapdragon-x2-neutrino/commit/fd38b2cc0465711849d281a82ec3ddcb9ff0007c). The lab DSP binary SHA-256 was `5a7d3340d87847632619155c8ab37fa1c58e929b51bf86e5d81d6558ca74a1c1`. The standard DSP binary used for retrieval was `48fa83b74008f1f253e54b950f68b825d6fcc3024ea7a36db9dab32a1df699b9`.
+
 ## Where do the backends start to differ?
 
 [Five paired traces](v81-paired.jsonl) cover 32 input tokens and all 48 transformer visits per token. Compared with the CPU using floating-point activation arithmetic, the NPU selected exactly the same eight experts on 1,367 of 1,536 visits (89.0%). Mean overlap was 7.885 of eight. Three prompts first exceeded 1% relative L2 hidden-state error at token zero, visit three (zero-based). The largest observed error was 24.4%. The threshold locates differences without identifying their cause.
@@ -50,7 +60,7 @@ python npu/hmx_check.py
 
 The [100-prompt hardware baseline](v81-baseline100.jsonl) matched the Python first token on 88 prompts and the CPU on 87. These figures measure next-token agreement, not benchmark accuracy. On [all 12 Python disagreements](v81-misses.jsonl), the first recorded activation exceeding 1% relative L2 error in batch execution order was the MLP convolution input at visit zero. The first differing expert set appeared later, at visits 2 through 9. This rules out an initial expert-selection mismatch as the first observed difference in those runs.
 
-On two previously missed translation cases, both a second pass over activation rounding errors and FP32 projection accumulation recovered the expected first token when tested separately. The combined setting also recovered both. Rerunning the full set is necessary to detect regressions elsewhere.
+On two previously missed translation cases, both a second pass over activation rounding errors and FP32 projection accumulation recovered the expected first token when tested separately. The combined setting also recovered both. The full rerun below includes the other 88 prompts.
 
 ### Timing the new kernels
 

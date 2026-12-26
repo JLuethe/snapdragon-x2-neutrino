@@ -60,7 +60,7 @@ Agreement measures reproducibility with a specific quantized reference. In case 
 
 ## Task status
 
-As of 2026-12-25 18:35 Pacific, 21 of 37 tasks were complete and 16 remained open. The NPU matched Python on 40 of 41 prompts processed. The CPU rerun had processed 48 of 1,319 GSM8K questions. The 12 original misses ran first, so this partial sample cannot estimate the final agreement rate.
+As of December 25, 2026, 26 of 37 tasks were complete and 11 remained open. Validation stopped after the second 8K retrieval pass. No longer retrieval runs are queued.
 
 A check marks the stated task complete within the measured scope. Experimental code still awaiting hardware validation stays open. See [measurements](../results/corrected-x2.md) and [the validation sequence](phase35.sh).
 
@@ -71,8 +71,8 @@ A check marks the stated task complete within the measured scope. Experimental c
 - [x] 336. Compared FP16 and FP32 attention projection accumulation on three prompts.
 - [x] 337. Compared expert sets across all 3,504 visits in the failed subset. Exact matches rose from 1,988 to 3,087.
 - [x] 338. Compared convolution samples and loop messages against the reference on all 12 misses. See [per-state errors](../results/v81-misses.jsonl).
-- [ ] 339. Running the 100-prompt agreement test. The precision launcher requires at least 98 matches.
-- [ ] 340. Running the five-suite CPU quality evaluation, starting with GSM8K.
+- [x] 339. The [completed 100-prompt precision run](../results/v81-precision100.jsonl) matched Python 98 times and CPU 100 times.
+- [ ] 340. CPU rerun paused after 711 GSM8K questions. The earlier complete evaluation is reported separately.
 
 ### Phase 36 — INT8 HMX
 
@@ -101,17 +101,17 @@ A check marks the stated task complete within the measured scope. Experimental c
 ### Phase 38 — Speculative decoding
 
 - [x] 359. CPU drafting with NPU verification matched all seven expected tokens in four short trials.
-- [ ] 360. Draft activation reuse implemented in the lab build. Hardware verification queued.
+- [x] 360. Implemented draft activation reuse. [All six verification cases](../results/v81-verification.jsonl) passed on the lab build.
 - [x] 361. Tested batched two-child tree verification on the five-token reference. The lab build awaits retesting.
-- [ ] 362. Combined rollback and draft-state updates in the lab build. Hardware verification queued.
+- [x] 362. Combined rollback and draft-state updates. The lab build reproduced the baseline tokens in fixed-depth, adaptive and tree runs.
 - [x] 363. Tested adaptive draft depth in the earlier 72-case sweep. Ordinary decoding won overall.
-- [ ] 364. Queued the sustained 64-token comparison across four strategies.
+- [x] 364. Finished the [64-token comparison](../results/v81-sustained64.jsonl). Ordinary decoding was fastest at 0.547 tokens/s.
 
 ### Phase 39 — Ghostdrake-KV
 
-- [ ] 365. Lighthouse passed at 8K. Archive and garden prompts are queued.
-- [ ] 366. Queued the 16K garden checkpoint.
-- [ ] 367. Queued the 32K garden checkpoint.
-- [ ] 368. Queued the 64K garden checkpoint.
-- [ ] 369. Queued the 131,072-position garden checkpoint. These four checkpoints share one paged INT4 sequence.
+- [x] 365. Both the lighthouse and independent archive prompts ranked the expected answer first through 8K.
+- [ ] 366. Paused before the 16K garden checkpoint.
+- [ ] 367. Paused before the 32K garden checkpoint.
+- [ ] 368. Paused before the 64K garden checkpoint.
+- [ ] 369. Paused before the 131,072-position garden checkpoint. The planned checkpoints share one paged INT4 sequence.
 - [x] 370. Checked [Fermion’s release status](https://www.fermionresearch.com/models/neutrino-2/). Standalone source is still pending. Integration and comparison remain blocked.

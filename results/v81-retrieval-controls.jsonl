@@ -1,0 +1,6 @@
+{"kv": "fp16", "cumulative": true, "token": 1897, "expected": 152717, "rank": 199, "peak": 48.0}
+{"kv": "fp16", "cumulative": false, "token": 152717, "expected": 152717, "rank": 1, "peak": 48.0}
+{"kv": "balanced", "cumulative": true, "token": 1897, "expected": 152717, "rank": 161, "peak": 46.9}
+{"kv": "balanced", "cumulative": false, "token": 152717, "expected": 152717, "rank": 1, "peak": 46.9}
+{"kv": "int4", "cumulative": true, "token": 1897, "expected": 152717, "rank": 3, "peak": 47.3}
+{"kv": "int4", "cumulative": false, "token": 152717, "expected": 152717, "rank": 1, "peak": 47.3}

@@ -57,9 +57,22 @@ We converted Fermion Research's Neutrino-2 and its speculative head into aligned
 
 [Ghostdrake v0.2.1](https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1) fixes the native low-rank attention projections. Upgrade the runtime if using v0.2.0. Existing weight files remain compatible. All three [CPU layouts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/eora-layouts.jsonl) matched seven reference predictions. On [100 short prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-parity100.jsonl) the CPU and Python reference agreed on 98 first tokens.
 
-The [72-case Hexagon sweep](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-depths.jsonl) reproduced baseline tokens across four prompts and 18 decoding settings each. Pooled generation excluding first-token latency measured 0.468 tokens/s for ordinary decoding and 0.451 for adaptive EAGLE-3. Ordinary decoding remains the default. [All 72 cache kernel checks](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-kv-72.jsonl) passed through 8,192 positions. The corrected long-text retrieval run is pending.
+### December 25, 2026 · Hexagon v81
 
-On [five traced prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/corrected-x2.md), Hexagon and CPU selected the same eight experts on 1,367 of 1,536 token visits. Hidden states still diverge. A separate INT8 HMX matrix test matched all 12,288 reference values. Full-model INT8 HMX inference remains experimental work.
+On [100 short prompts](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-precision100.jsonl), the experimental precision path matched the CPU’s first token **100/100** times and Python’s **98/100** times, up from [87 and 88](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-baseline100.jsonl) respectively. This measures agreement between implementations. It does not establish task accuracy.
+
+In a separate [64-token generation comparison](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-sustained64.jsonl), all three speculative strategies reproduced the ordinary output exactly. Ordinary decoding was fastest on this prompt. Rates exclude time to first token.
+
+| Strategy | Decode tokens/s | First token | Total time |
+|---|---:|---:|---:|
+| Ordinary | **0.547** | 17.19 s | 132.27 s |
+| EAGLE-3, depth 2 | 0.496 | 17.21 s | 144.33 s |
+| Adaptive, up to depth 16 | 0.481 | 17.10 s | 148.04 s |
+| Two-child tree | 0.373 | 17.22 s | 186.26 s |
+
+**8K retrieval passed on two different prompts.** With balanced Ghostdrake-KV, the [lighthouse](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-balanced8k.jsonl) and [archive](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-archive8k.jsonl) runs each ranked the expected answer first at 1,024, 2,048, 4,096 and 8,192 positions. The archive run took 2 h 59 min and peaked at 54.3 °C. Real-text retrieval beyond 8K remains unverified.
+
+The [adaptive expert cache](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-adaptive.jsonl) averaged 214.5 MB of staged expert weights per decode step over six steps. INT8 HMX expert computation was slower than HVX, which remains the default. See [hardware measurements](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/corrected-x2.md) and [implementation status](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/PHASE35.md#task-status) for scope and limitations.
 
 ### Historical measurements before the correction
 
@@ -74,7 +87,7 @@ Measured on an ASUS Zenbook A16 with a Snapdragon X2 Elite Extreme and 48 GB of 
 
 The [original 2K retrieval test](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/V81.md#retrieval-control) contained an earlier unanswered query immediately followed by filler text. Both the CPU and NPU predicted the first word of that filler. This result cannot isolate the effect of cache precision.
 
-In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The NPU control is pending.
+In a [matched CPU control](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-retrieval-control.jsonl), replacing the seven tokens of the earlier question with filler moved the expected answer from rank 39 to rank 1. The [corrected NPU controls](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-retrieval-controls.jsonl) also ranked the expected answer first at 2K with FP16, balanced and INT4 caches.
 
 The [corrected CPU run](https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/gsm-corrected.jsonl) scored **299/1,319 (22.67%) on GSM8K**. Greedy decoding used thinking disabled, a final-number prompt and a 160-token cap. 318 responses reached the cap without an end marker. Scoring used the last number. This protocol cannot establish retention of Fermion’s reported accuracy.
 
