@@ -83,3 +83,7 @@ A [corrected balanced-cache run](v81-balanced8k.jsonl) ranked the expected token
 The first [adaptive-cache test](v81-adaptive-first.jsonl) copied 260.4 MB of expert weights per decode step. Skipping predictions based on a multi-token union of more than eight experts reduced that to [214.5 MB per step](v81-adaptive.jsonl), with a maximum of 293.0 MB. The second test averaged 0.553 tokens/s across six decode steps in two runs of the same prompt. Both trials used 386 slots. Each run checked the first logits against ordinary DMA and all four output tokens against the reference.
 
 These are decimal MB of staged expert data, including speculative copies. The count excludes initial dense registration, input embeddings and traffic inside the DSP. Time per step includes the output head. The first prediction of each run is excluded. More prompts and a sustained test are needed before assuming a 250 MB average on other workloads.
+
+### Rechecking the 12 original misses
+
+With FP32 projection inputs and accumulation plus the residual pass, [11 of the 12 previously missed prompts](v81-precision-recheck.jsonl) matched Python. Case 53 remained different. Exact expert sets rose from 1,988 to 3,087 of 3,504 token visits. Mean per-prompt logit RMSE fell from 1.078 to 0.288. This subset was selected because it failed the baseline. It cannot establish the overall accuracy or the 98/100 agreement goal.
