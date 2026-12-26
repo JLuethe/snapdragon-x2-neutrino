@@ -34,6 +34,19 @@ def cache_summary(data):
 
 def progress(folder):
     result = {}
+    transport = rows(folder / "transport.jsonl")
+    if transport:
+        item = transport[-1]
+        result["transport"] = {
+            "name": item["transport"],
+            "direct_s": item["direct"]["seconds"],
+            "queued_s": item["queued"]["seconds"],
+        }
+    verification = rows(folder / "verification.jsonl")
+    result["verification"] = {
+        "completed": len(verification),
+        "failed": [x["case"] for x in verification if not x["match"]],
+    }
     cache = rows(folder / "cache.jsonl")
     if len(cache) >= 8:
         result["cache"] = cache_summary(cache)
@@ -72,10 +85,30 @@ def progress(folder):
                 if line.endswith("\n")
             )
         }
+    if result.get("exit_codes", {}).get("parity") != 0:
+        result["parity"]["target_met"] = None
     return result
+
+
+def quality_progress(path):
+    results = {}
+    for row in rows(path):
+        if "case" in row:
+            suite = results.setdefault(row["suite"], {"completed": 0})
+            suite["completed"] += 1
+        if "evaluated" in row:
+            results[row["suite"]] = {
+                key: row[key] for key in ("evaluated", "skipped", "correct", "score")
+            }
+    return results
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("directory", type=Path)
-    print(json.dumps(progress(ap.parse_args().directory), indent=2))
+    ap.add_argument("--quality", type=Path)
+    args = ap.parse_args()
+    report = progress(args.directory)
+    if args.quality:
+        report["cpu_quality"] = quality_progress(args.quality)
+    print(json.dumps(report, indent=2))

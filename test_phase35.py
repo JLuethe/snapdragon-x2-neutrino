@@ -108,6 +108,8 @@ class TestPhase35(unittest.TestCase):
             log.write_text("".join(lines[:-1]) + "{")
             self.assertIsNone(progress(folder)["parity"]["target_met"])
             log.write_text("".join(lines))
+            self.assertIsNone(progress(folder)["parity"]["target_met"])
+            (folder / "status").write_text("time parity 0\n")
             self.assertTrue(progress(folder)["parity"]["target_met"])
             log.write_text("".join(lines) + lines[0])
             with self.assertRaises(ValueError):
