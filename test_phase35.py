@@ -8,7 +8,7 @@ import numpy as np
 
 from npu.adaptive import LOCAL, SLOT, Policy
 from npu.int8_pack import pack_rows, packed_size, sections
-from npu.phase_report import progress
+from npu.phase_report import cache_summary, progress, rows
 from npu.retrieval import PROBES, checkpoints
 from trace_report import first_change
 from visit_probe import WIDTH
@@ -44,6 +44,19 @@ class TestPhase35(unittest.TestCase):
         self.assertTrue(all(p.entries[k] == v for k, v in live.items()))
         self.assertEqual(len(set(p.entries.values())), 128)
         self.assertTrue(all(hit for _, _, hit in p.route(3, range(4))))
+
+    def test_packed_cache_evidence(self):
+        directory = Path(__file__).parent / "results"
+        data = rows(directory / "v81-adaptive.jsonl")
+        report = cache_summary(data)
+        self.assertEqual(report["mean_expert_bytes"], 214493184)
+        self.assertGreater(report["peak_expert_bytes"], 250_000_000)
+        self.assertTrue(report["mean_below_250_MB"])
+        with self.assertRaises(ValueError):
+            cache_summary(data[:-1])
+        data[4]["token"] += 1
+        with self.assertRaises(ValueError):
+            cache_summary(data)
 
     def test_no_early_success(self):
         with tempfile.TemporaryDirectory() as d:

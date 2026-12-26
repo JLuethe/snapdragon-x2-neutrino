@@ -45,3 +45,41 @@ The [signed INT8 HMX test](v81-hmx-int8.jsonl) matched all 12,288 CPU integer ou
 npu/build.sh int8
 python npu/hmx_check.py
 ```
+
+## December 25 follow-up
+
+The [100-prompt hardware baseline](v81-baseline100.jsonl) matched the Python first token on 88 prompts and the CPU on 87. These figures measure next-token agreement, not benchmark accuracy. On [all 12 Python disagreements](v81-misses.jsonl), the first recorded activation exceeding 1% relative L2 error in batch execution order was the MLP convolution input at visit zero. The first differing expert set appeared later, at visits 2 through 9. This rules out an initial expert-selection mismatch as the first observed difference in those runs.
+
+On two previously missed translation cases, both a second pass over activation rounding errors and FP32 projection accumulation recovered the expected first token when tested separately. The combined setting also recovered both. Rerunning the full set is necessary to detect regressions elsewhere.
+
+### Timing the new kernels
+
+These [individual measurements](v81-lab.jsonl) use a five-token prompt through the first prediction. They exclude model loading, use a shared laptop with concurrent CPU work, and have one sample per setting. Timing differences may reflect residency and thermal conditions as well as arithmetic. The HMX sidecar reduces the available residency budget for original weights.
+
+| Path | Time to first prediction (s) | Logit RMSE vs Python |
+|---|---:|---:|
+| Standard | 6.719 | 0.0857 |
+| FP32 attention projection accumulation | 6.884 | 0.0951 |
+| Expert activation residual | 7.240 | 0.0239 |
+| Both precision changes | 7.527 | 0.0236 |
+| INT8 HMX experts | 32.742 | 0.0857 |
+| INT8 HMX attention projections | 13.543 | 0.2963 |
+| INT8 HMX output tiers one and two | 7.467 | 0.0880 |
+| All three INT8 HMX paths | 40.092 | 0.2970 |
+| Three DMA buffers | 6.430 | 0.0857 |
+
+All nine paths predicted the same token on that prompt. HVX remains the expert default. The three-buffer measurement includes enabling DMA, so it cannot isolate the benefit of a third buffer.
+
+The [shared command mailbox](v81-mailbox.jsonl) matched direct FastRPC first logits exactly and produced the same three tokens. Wall time was 10.77 s versus 10.92 s direct. Vendor DSPQueue initialization still failed on this firmware. The mailbox uses a separate shared-memory protocol.
+
+[Concurrent CPU drafting and NPU verification](v81-hybrid.jsonl) reproduced seven expected tokens in all four trials. Across the two concurrent runs, throughput excluding first-token latency was 0.510 tokens/s. The two serial hybrid trials averaged 0.313 tokens/s by pooling elapsed time. The first serial run included cold CPU work. This experiment does not establish a gain over ordinary decoding.
+
+### Retrieval
+
+A [corrected balanced-cache run](v81-balanced8k.jsonl) ranked the expected token first at 1,024, 2,048, 4,096 and 8,192 positions on the lighthouse prompt. The 8K run took 10,738 seconds and peaked at 48.8 °C. All checkpoints use the same underlying fact. See the [experiment guide](../npu/PHASE35.md) for independent retrieval prompts and commands.
+
+### Packed expert residency
+
+The first [adaptive-cache test](v81-adaptive-first.jsonl) copied 260.4 MB of expert weights per decode step. Skipping predictions based on a multi-token union of more than eight experts reduced that to [214.5 MB per step](v81-adaptive.jsonl), with a maximum of 293.0 MB. The second test averaged 0.553 tokens/s across six decode steps in two runs of the same prompt. Both trials used 386 slots. Each run checked the first logits against ordinary DMA and all four output tokens against the reference.
+
+These are decimal MB of staged expert data, including speculative copies. The count excludes initial dense registration, input embeddings and traffic inside the DSP. Time per step includes the output head. The first prediction of each run is excluded. More prompts and a sustained test are needed before assuming a 250 MB average on other workloads.

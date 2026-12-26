@@ -12,8 +12,31 @@ def rows(p):
     return [json.loads(r) for r in data if r.endswith(b"\n")]
 
 
+def cache_summary(data):
+    if [(r["run"], r["step"]) for r in data] != [
+        (run, step) for run in range(2) for step in range(4)
+    ]:
+        raise ValueError("expected two complete cache runs")
+    if [r["token"] for r in data[:4]] != [r["token"] for r in data[4:]]:
+        raise ValueError("cache trial token disagreement")
+    decode = [r for r in data if r["step"]]
+    if any(r["seconds"] <= 0 or r["expert_bytes"] < 0 for r in decode):
+        raise ValueError("invalid cache measurement")
+    mean = sum(r["expert_bytes"] for r in decode) / len(decode)
+    return {
+        "mean_expert_bytes": mean,
+        "steps": len(decode),
+        "peak_expert_bytes": max(r["expert_bytes"] for r in decode),
+        "decode_tps": len(decode) / sum(r["seconds"] for r in decode),
+        "mean_below_250_MB": mean < 250_000_000,
+    }
+
+
 def progress(folder):
     result = {}
+    cache = rows(folder / "cache.jsonl")
+    if len(cache) >= 8:
+        result["cache"] = cache_summary(cache)
     parity = rows(folder / "parity.jsonl")
     seen = {r["case"] for r in parity}
     if len(seen) != len(parity) or not seen <= set(range(100)):

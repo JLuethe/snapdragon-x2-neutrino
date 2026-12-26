@@ -1,0 +1,8 @@
+{"run": 0, "step": 0, "token": 152717, "slots": 386, "prefetched": 0, "used": 0, "selected": 1135, "hits": 401, "predicted": 380, "expert_bytes": 1062595584, "seconds": 6.726409580995096, "peak": 48.8}
+{"run": 0, "step": 1, "token": 13, "slots": 386, "prefetched": 84, "used": 23, "selected": 384, "hits": 185, "predicted": 259, "expert_bytes": 432304128, "seconds": 1.8429179670056328, "peak": 48.8}
+{"run": 0, "step": 2, "token": 68014, "slots": 386, "prefetched": 84, "used": 28, "selected": 384, "hits": 236, "predicted": 201, "expert_bytes": 221792256, "seconds": 1.8146252160076983, "peak": 48.8}
+{"run": 0, "step": 3, "token": 371, "slots": 386, "prefetched": 84, "used": 28, "selected": 384, "hits": 284, "predicted": 225, "expert_bytes": 125494272, "seconds": 1.7837174419983057, "peak": 48.8}
+{"run": 1, "step": 0, "token": 152717, "slots": 386, "prefetched": 138, "used": 60, "selected": 1135, "hits": 481, "predicted": 470, "expert_bytes": 1023694848, "seconds": 6.536231660007616, "peak": 48.8}
+{"run": 1, "step": 1, "token": 13, "slots": 386, "prefetched": 217, "used": 81, "selected": 384, "hits": 177, "predicted": 259, "expert_bytes": 438773760, "seconds": 1.8355445040069753, "peak": 48.8}
+{"run": 1, "step": 2, "token": 68014, "slots": 386, "prefetched": 217, "used": 88, "selected": 384, "hits": 238, "predicted": 201, "expert_bytes": 218806272, "seconds": 1.801067583000986, "peak": 48.8}
+{"run": 1, "step": 3, "token": 371, "slots": 386, "prefetched": 217, "used": 88, "selected": 384, "hits": 284, "predicted": 225, "expert_bytes": 125494272, "seconds": 1.7797037480049767, "peak": 48.8}
