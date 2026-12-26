@@ -9,13 +9,13 @@ struct Packet {
 };
 enum { QueueStop = 0xffffffffu, QueueRun = 27, QueueTimeout = 30000000 };
 static int send_packet(dspqueue_t q, const struct Packet *p) {
-  return dspqueue_write(q, 0, 0, NULL, sizeof(*p), (const uint8_t *)p,
-                        QueueTimeout);
+  return dspqueue_write(q, DSPQUEUE_PACKET_FLAG_MESSAGE, 0, NULL, sizeof(*p),
+                        (const uint8_t *)p, QueueTimeout);
 }
 static int get_packet(dspqueue_t q, struct Packet *p, uint32_t timeout) {
   uint32_t flags, nb, n;
-  int rc = dspqueue_read(q, &flags, 0, &nb, NULL, sizeof(*p), &n,
-                         (uint8_t *)p, timeout);
+  int rc = dspqueue_read(q, &flags, 0, &nb, NULL, sizeof(*p), &n, (uint8_t *)p,
+                         timeout);
   if (rc)
     return rc;
   return nb || n != sizeof(*p) ? -1 : 0;
@@ -95,7 +95,9 @@ int start_queue(void) {
   struct Packet reply;
   rc = get_packet(queue, &reply, 5000000);
   if (rc || reply.sequence || reply.value) {
-    stop_queue();
+    int status = stop_queue();
+    if (status)
+      return status;
     return rc ? rc : -1;
   }
   return 0;

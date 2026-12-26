@@ -7,12 +7,14 @@ tools=${HEXAGON_TOOLS_ROOT:-$sdk/tools/HEXAGON_Tools/21.0.04}/Tools
 rpc=${FASTRPC_ROOT:-$HOME/local-ai/qwen4-cpu/accel-research/fastrpc-src}
 q=$sdk/rtos/qurt/computev81/include
 out=build
+if [[ ${1:-} == lab ]]; then out=build/lab; fi
 if [[ ${1:-} == int8 ]]; then out=build/int8; fi
 if [[ ${1:-} == queue ]]; then
   out=build/queue
 fi
 mkdir -p "$out"
 inc=(-I"$out" -I"$sdk/incs" -I"$sdk/incs/stddef" -I"$sdk/ipc/fastrpc/incs")
+if [[ $out == build/lab ]]; then inc+=(-DGHOST_LAB); fi
 if [[ $out == build/int8 ]]; then inc+=(-DGHOST_INT8_TEST); fi
 if [[ $out == build/queue ]]; then inc+=(-DGHOST_QUEUE); fi
 "$sdk/ipc/fastrpc/qaic/bin/qaic" -mdll -o "$out" "${inc[@]}" ghosthtp.idl
@@ -25,3 +27,4 @@ compiler=("$tools/bin/hexagon-clang" -mcpu=v81 -mhvx=v81 -mhvx-length=128B -mhmx
 mv "$out"/next.so "$out"/libghosthtp_skel.so
 mv "$out"/next-host.so "$out"/host.so
 if [[ $out == build ]]; then ./build-host.sh; fi
+if [[ $out == build/lab ]]; then ./build-host.sh lab; fi

@@ -23,10 +23,12 @@ static struct Bank banks[48];
 static unsigned nb;
 #ifdef GHOST_QUEUE
 #include "queue_transport.h"
+#include "mailbox.h"
 #endif
 void shutdown_htp(void) {
 #ifdef GHOST_QUEUE
   stop_queue();
+  stop_mail();
 #endif
   if (h)
     ghosthtp_close(h);
@@ -129,7 +131,9 @@ int run_htp(uint32_t op, uint32_t bytes, uint32_t *us) {
   __sync_synchronize();
   int rc;
 #ifdef GHOST_QUEUE
-  if (active)
+  if (mail_active)
+    rc = mail_run(op, bytes, us);
+  else if (active)
     rc = queued_run(op, bytes, us);
   else
 #endif

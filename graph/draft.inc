@@ -37,7 +37,11 @@
       auto &kv = cache[j][pos];
 #endif
       mul(p + "attn.k_proj_ctx", x, kv.key, 1024);
+#ifdef GHOST_LAB
+      mul(p + "attn.v_proj_ctx", x, kv.value, 1024, D, true);
+#else
       mul(p + "attn.v_proj_ctx", x, kv.value, 1024);
+#endif
       rope(kv.key, 8, pos, param(p + "k_norm_ctx"));
 #ifdef GHOST_HTP
       if (compact)
@@ -66,8 +70,16 @@
       auto &kv = cache[j][pos];
 #endif
       mul(p + "attn.q_proj", z, q, 3072);
+#ifdef GHOST_LAB
+      mul(p + "attn.k_proj", z, kv.key, 1024, D, true);
+#else
       mul(p + "attn.k_proj", z, kv.key, 1024);
+#endif
+#ifdef GHOST_LAB
+      mul(p + "attn.v_proj", z, kv.value, 1024, D, true);
+#else
       mul(p + "attn.v_proj", z, kv.value, 1024);
+#endif
       rope(q, 24, pos, param(p + "q_norm"));
       rope(kv.key, 8, pos, param(p + "k_norm"));
 #ifdef GHOST_HTP
@@ -100,7 +112,11 @@
         z[i] = x[i] += z[i];
       rms(z, D, param(p + "post_norm"));
       mul(p + "mlp.gate_proj", z, gate, 9216);
+#ifdef GHOST_LAB
+      mul(p + "mlp.up_proj", z, up, 9216, D, true);
+#else
       mul(p + "mlp.up_proj", z, up, 9216);
+#endif
       for (int i = 0; i < 9216; i++)
         gate[i] *= sig(gate[i]) * up[i];
       mul(p + "mlp.down_proj", gate, z, D, 9216);

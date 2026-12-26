@@ -70,7 +70,12 @@ struct Host {
       ctl[4 + b] = ids[b];
       embed(ids[b], b);
     }
-    call(4, n * 9216);
+    bool chained = false;
+#ifdef GHOST_LAB
+    // With a resident first layer, embedding and first routing share one RPC.
+    chained = !table[0].bytes;
+#endif
+    call(chained ? 36 : 4, n * 9216);
     // The second dense buffer shares the end of the expert staging area.
     // At most 64 distinct experts can be routed by an eight-token batch.
     const bool overlap = n <= 8 && !ctl[59];
@@ -82,7 +87,6 @@ struct Host {
       if (s.bytes)
         memcpy(base + (overlap && visit % 2 ? 257 : 1) * M, s.data, s.bytes);
     };
-    bool chained = false;
     for (int v = 0; v < 48; v++) {
       check();
       auto t = table + 257 * layer(v);
@@ -237,13 +241,20 @@ struct Host {
         if (next == 200006 || next == 200010)
           break;
       }
+      bool fuse = cap && produced + 1 < maxout && next != 200006 && next != 200010;
       if (kept < pos - begin) {
         pos = begin + kept;
         ctl[1] = pos;
-        call(13);
+#ifdef GHOST_LAB
+        if (fuse) {
+          call(35);
+          draft_pos = pos;
+        } else
+#endif
+          call(13);
       }
       // Fusion only affects future proposals, never the verified target.
-      if (cap && produced + 1 < maxout && next != 200006 && next != 200010)
+      if (fuse)
         append();
       double per = since(round) / kept;
       if (n == 0)

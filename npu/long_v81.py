@@ -4,7 +4,7 @@ import argparse
 import json
 import time
 
-from retrieval import QUERY, checkpoints, next_cut
+from retrieval import PROBES, checkpoints, next_cut
 from run import HTP, Ghost, Layout
 
 
@@ -12,18 +12,26 @@ def emit(**row):
     print(json.dumps(row), flush=True)
 
 
-def run(limit, mode, legacy=False):
+def run(limit, mode, legacy=False, probe="lighthouse"):
+    _, query, expected, _ = PROBES[probe]
     paged = limit > 8192
     layout = Layout(limit, mode, False, paged=paged)
     with HTP(layout.mib) as s:
         g = Ghost(s, layout=layout, resident=0 if paged else 2200)
-        answer = g.tok.encode(" Paris", add_special_tokens=False).ids
+        answer = g.tok.encode(expected, add_special_tokens=False).ids
         if len(answer) != 1:
             raise ValueError("expected a single retrieval token")
-        qlen = len(g.tok.encode(QUERY, add_special_tokens=False).ids)
-        emit(legacy=legacy, context=limit, kv=mode, pinned=g.pinned, expected=answer[0])
+        qlen = len(g.tok.encode(query, add_special_tokens=False).ids)
+        emit(
+            probe=probe,
+            legacy=legacy,
+            context=limit,
+            kv=mode,
+            pinned=g.pinned,
+            expected=answer[0],
+        )
         start = time.monotonic()
-        for ids in checkpoints(g.tok, limit, cumulative=legacy):
+        for ids in checkpoints(g.tok, limit, cumulative=legacy, probe=probe):
             while g.pos < len(ids):
                 t = time.monotonic()
                 end = g.pos + 17 if legacy else next_cut(g.pos, len(ids), qlen)
@@ -68,8 +76,9 @@ if __name__ == "__main__":
     )
     ap.add_argument("--kv", default="balanced")
     ap.add_argument("--legacy", action="store_true")
+    ap.add_argument("--probe", choices=PROBES, default="lighthouse")
     args = ap.parse_args()
     try:
-        run(args.limit, args.kv, args.legacy)
+        run(args.limit, args.kv, args.legacy, args.probe)
     except ValueError as e:
         ap.error(str(e))

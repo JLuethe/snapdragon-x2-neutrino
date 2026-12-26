@@ -7,6 +7,7 @@
 #include <unistd.h>
 using dspqueue_t = int;
 using remote_handle64 = uint64_t;
+constexpr int DSPQUEUE_PACKET_FLAG_MESSAGE = 1;
 constexpr int CDSP_DOMAIN_ID = 3, AEE_EBADPARM = 42;
 static uint8_t buf[4096];
 static size_t size = sizeof buf;

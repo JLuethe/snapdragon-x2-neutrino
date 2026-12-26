@@ -150,6 +150,10 @@ static void dense(uint8_t *vt, const Half *w, const float **in, float **out,
         out[b][j + k] = y[b / 2 * 64 + 2 * k + b % 2];
   }
 }
+#ifdef GHOST_LAB
+#include "precision.hpp"
+#include "int8_matrix.hpp"
+#endif
 struct Engine {
   File f;
   uint8_t *layers[24]{}, *experts[24][2][128]{};
@@ -168,6 +172,15 @@ struct Engine {
   int pos, batch, visit;
   bool approximate = true, dma = false;
   unsigned tuning = 0;
+#ifdef GHOST_LAB
+  unsigned trial = 0;
+  static constexpr unsigned Slot = D * (D + 1152) / 4;
+  static constexpr unsigned Local = (STATE-EXPERT)/Slot;
+  unsigned slots = 0;
+  uint8_t *external = nullptr;
+  ResidualInput residual_input[B];
+  const uint8_t *int8_data[25]{};
+#endif
   Pool *team;
   Engine(Context *c)
       : f{c->base + (c->bytes - GLOBAL_SIZE)}, vt(c->vtcm), base(c->base),
@@ -210,6 +223,20 @@ struct Engine {
         float *dst[] = {a.q, a.k, a.v, a.og, a.rel, a.y};
         y[b] = dst[k];
       }
+#ifdef GHOST_LAB
+      if (trial & 8) {
+        auto ptr = int8_data[layer_id()];
+        for (int j=0; j<k; ++j) ptr += matrix8::bytes(rows[j],D);
+        matrix8::project(vt, ptr, x, y, rows[k], output ? 3072 : D, batch);
+        continue;
+      }
+      if (trial & 1) {
+        WideProjection job{l.m.get<Half>(keys[k]), x, y, rows[k],
+                           output ? 3072 : D, batch};
+        team->run(WideProjection::apply, &job);
+        continue;
+      }
+#endif
       dense(vt, l.m.get<Half>(keys[k]), x, y, rows[k], output ? 3072 : D, batch,
             !output && k && (shared || k == 4), dma);
     }
@@ -284,8 +311,8 @@ struct Engine {
     const float *alpha;
   } tasks[128];
   int task_count, projection;
-  // Two 12 KiB banks fit sixteen rows at the maximum packed stride,
-  // plus padding for unaligned reads. Each 48 KiB worker slice reserves 24 KiB for up to eight decoded rows.
+  // A 9728-byte DMA bank fits sixteen packed rows plus 512 bytes of slack.
+  // Three banks and eight decoded rows fit in the 48 KiB worker slice.
   template <int Rows, int R>
   void grouped_rows(Task &t, int c, int n, int start, int rows, uint8_t *packed,
                     int8_t *out) {
@@ -338,6 +365,13 @@ struct Engine {
           auto &a = frames[t.tok[b]];
           float v = idot(out + (row - pair) * n, c ? a.qh[k] : a.qin, n) *
                     a.scale[c ? k : 8] * scale;
+#ifdef GHOST_LAB
+          if (trial & 2) {
+            auto &res = residual_input[t.tok[b]];
+            v += idot(out + (row - pair) * n, c ? res.dn[k] : res.gu, n) *
+                 res.scale[c ? k : 8] * scale;
+          }
+#endif
           (c ? a.down[k] : a.gate[k])[j] = v;
         }
       }
@@ -348,15 +382,20 @@ struct Engine {
                 int8_t *out) {
     Transfer transfer;
     int bank = 0;
+    int banks=2;
+#ifdef GHOST_LAB
+    if (trial & 32) banks=3;
+#endif
     constexpr int stride = 16 * Pool::N;
     transfer.start(scratch, t.p + worker * 16 * t.stride, 16 * t.stride);
     for (int row = worker * 16; row < D; row += stride) {
       transfer.wait();
+      int next=(bank+1)%banks;
       if (row + stride < D)
-        transfer.start(scratch + (1 - bank) * 12288,
+        transfer.start(scratch + next * 9728,
                        t.p + (row + stride) * t.stride, 16 * t.stride);
-      compute_rows<R>(t, c, n, row, 16, scratch + bank * 12288, out);
-      bank = 1 - bank;
+      compute_rows<R>(t, c, n, row, 16, scratch + bank * 9728, out);
+      bank = next;
     }
   }
   static void parallel_experts(void *arg, int worker) {
@@ -364,6 +403,9 @@ struct Engine {
     int c = m.projection, n = c ? 1152 : D;
     auto scratch = m.vt + 544 * 1024 + worker * 49152;
     auto out = (int8_t *)(scratch + 24576);
+#ifdef GHOST_LAB
+    if (m.trial & 32) out=(int8_t *)(scratch+3*9728);
+#endif
     for (int task = 0; task < m.task_count; task++) {
       auto &t = m.tasks[task];
       if (t.stride == n) {
@@ -438,6 +480,9 @@ struct Engine {
       }
     }
   }
+#ifdef GHOST_LAB
+#include "int8_experts.inc"
+#endif
   int finish_layer(unsigned bytes) {
     int i = layer_id();
     Layer l(layer_file(i), i);
@@ -467,6 +512,20 @@ struct Engine {
         if (t.r < 4 || t.r > 8)
           return AEE_EBADPARM;
         t.p = experts[i][c][e];
+#ifdef GHOST_LAB
+        if (slots) {
+          unsigned code = ((unsigned *)base)[200+e], index = code & 65535;
+          if (index >= slots || code >> 17) return AEE_EBADPARM;
+          auto addr = index < Local ? base + EXPERT + index*Slot :
+                                      external + (index-Local)*Slot;
+          auto gu = l.m.get<unsigned>("gu.rates")[e];
+          if (gu<4 || gu>8) return AEE_EBADPARM;
+          t.p = addr + (c ? D*D*gu/32 : 0);
+          if (code & 65536)
+            for (int j=0; j<D*t.stride; j+=32)
+              asm volatile("dcinva(%0)" ::"r"(t.p+j) : "memory");
+        }
+#endif
         if (!t.p) {
           if (unsigned(ptr - (base + EXPERT)) + D * t.stride > bytes)
             return AEE_EBADPARM;
@@ -476,10 +535,20 @@ struct Engine {
         t.alpha = alpha + e * D;
         task_count++;
       }
+#ifdef GHOST_LAB
+      if (trial & 4) signed_experts();
+      else {
+      if (trial & 2)
+        for (int b = 0; b < batch; ++b)
+          residual_input[b].encode(frames[b], c);
+#endif
       if (approximate)
         team->run(parallel_experts, this);
       else
         matrix_experts();
+#ifdef GHOST_LAB
+      }
+#endif
       if (!c)
         for (int b = 0; b < batch; b++)
           for (int k = 0; k < 8; k++) {
@@ -534,9 +603,17 @@ struct Engine {
     head.apply(x, z);
     const float *in = z;
     float *y = raw;
+#ifdef GHOST_LAB
+    if (trial & 16) {
+      matrix8::project(vt,int8_data[24],&in,&y,98304,D,1);
+    } else {
+#endif
     dense(vt, f.get<Half>("head.t1"), &in, &y, 32768, D, 1, false, dma);
     y += 32768;
     dense(vt, f.get<Half>("head.t2"), &in, &y, 65536, D, 1, true, dma);
+#ifdef GHOST_LAB
+    }
+#endif
     alignas(128) int8_t q[D];
     float scale = quantize(z, q, D) / 32;
     auto tail = f.get<int8_t>("head.tail");
@@ -575,8 +652,9 @@ struct Draft {
   }
   const float *param(const char *k) { return param(Tag::draft(k)); }
   const float *param(Tag k) { return model.f.get(k); }
-  void mul(Tag k, const float *x, float *y, int rows, int cols = D) {
-    dense(model.vt, model.f.get<Half>(k), &x, &y, rows, cols, 1, false,
+  void mul(Tag k, const float *x, float *y, int rows, int cols = D,
+           bool reuse = false) {
+    dense(model.vt, model.f.get<Half>(k), &x, &y, rows, cols, 1, reuse,
           model.dma);
   }
   int project_draft(const float *x, const float *z) {
@@ -678,11 +756,48 @@ static int graph(Context *c, unsigned op) {
     ctl[52] = len;
     return 0;
   }
+#ifdef GHOST_LAB
+  if (op == 33 && !m->batch && !m->slots && m->maximum==m->limit) {
+    unsigned bank=ctl[1], extra=ctl[2];
+    if (extra && (bank>=c->count || extra>c->sizes[bank]/Engine::Slot))
+      return AEE_EBADPARM;
+    for(int i=0;i<24;i++)
+      if (!m->layers[i]) return AEE_EBADPARM;
+    if (extra) m->external=c->banks[bank];
+    m->slots=Engine::Local+extra;
+    return 0;
+  }
+  if (op == 32 && !m->batch) {
+    unsigned bank=ctl[1], i=ctl[2];
+    if (bank>=c->count || i>24 || bytes>c->sizes[bank] ||
+        bytes!=(i==24 ? matrix8::head_size : matrix8::layer_size))
+      return AEE_EBADPARM;
+    invalidate(c->banks[bank],bytes);
+    m->int8_data[i]=c->banks[bank];
+    return 0;
+  }
+  if (op == 31 && !m->batch) {
+    unsigned flags=ctl[1];
+    if (flags>63 || ((flags & 32) && !m->dma) || m->tuning || ctl[32] || (flags&6)==6 || (flags&9)==9)
+      return AEE_EBADPARM;
+    for(int i=0;i<25;i++)
+      if ((flags & (i==24 ? 16 : 8)) && !m->int8_data[i])
+        return AEE_EBADPARM;
+    m->trial = ctl[1];
+    return 0;
+  }
+#endif
   if (op == 28 && (!m->batch || m->visit == 48)) {
+#ifdef GHOST_LAB
+    if (m->trial) return AEE_EBADPARM;
+#endif
     if (unsigned(ctl[1]) > 7) return AEE_EBADPARM;
     m->tuning = ctl[1];
     return 0;
   }
+#ifdef GHOST_LAB
+  if (op == 25 && m->trial) return AEE_EBADPARM;
+#endif
   if (op == 25 && m->maximum == m->limit && (!m->batch || m->visit == 48)) {
     unsigned bank = ctl[1], count = ctl[2];
     constexpr unsigned gu = D * D, dn = D * 1152;
@@ -815,6 +930,20 @@ static int graph(Context *c, unsigned op) {
     m->committed = t;
     return 0;
   }
+#ifdef GHOST_LAB
+  if (op == 36 && m->layers[0]) {
+    int rc=graph(c,4);
+    if (rc) return rc;
+    return graph(c,5);
+  }
+  if (op == 35 && m->visit == 48 && draft->length == m->pos) {
+    int rc=graph(c,13);
+    if (rc) return rc;
+    ctl[2]=m->committed;
+    ctl[1]=m->pos;
+    return graph(c,9);
+  }
+#endif
   if (op == 4) {
     int pos = ctl[1], n = ctl[2];
     if (pos < 0 || n < 1 || n > B || pos > m->limit - n ||

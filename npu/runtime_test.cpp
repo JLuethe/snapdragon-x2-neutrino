@@ -15,6 +15,10 @@ static int stream(int value) {
 extern "C" int run_htp(uint32_t op, uint32_t, uint32_t *us) {
   *us = 1;
   switch (op) {
+  case 35:
+    rejections++;
+    fusions++;
+    break;
   case 9:
     fusions++;
     break;

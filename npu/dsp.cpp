@@ -169,6 +169,7 @@ static int compute(Context *c, unsigned op, unsigned bytes) {
 }
 #ifdef GHOST_QUEUE
 #include "queue_transport.h"
+#include "mailbox.h"
 #endif
 extern "C" AEEResult ghosthtp_execute(remote_handle64 h, uint32 op,
                                       uint32 bytes, uint32 *us) {
@@ -176,6 +177,7 @@ extern "C" AEEResult ghosthtp_execute(remote_handle64 h, uint32 op,
   if (!c->base || !c->id || bytes < 128 || bytes > c->bytes)
     return AEE_EBADPARM;
 #ifdef GHOST_QUEUE
+  if (op == MailRun) { *us = 0; return serve_mail(h,c->base); }
   if (op == QueueRun) {
     *us = 0;
     return serve_queue(h, c->base);

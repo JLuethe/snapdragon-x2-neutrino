@@ -6,7 +6,7 @@ py="$root/venv/bin/python"
 case "${1:-}" in
   build) exec ./npu/build.sh ;;
   queue-build) exec ./npu/build.sh queue ;;
-  queue-check) GHOSTDRAKE_QUEUE_TEST=1 exec "$py" npu/queue_check.py ;;
+  queue-check) shift; GHOSTDRAKE_QUEUE_TEST=1 exec "$py" npu/queue_check.py "$@" ;;
   overlap-check) exec "$py" npu/overlap_check.py ;;
   host-test)
     mkdir -p npu/build

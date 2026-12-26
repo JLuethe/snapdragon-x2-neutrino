@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 
 build = Path(__file__).resolve().parent / "build"
+if os.getenv("GHOSTDRAKE_LAB") == "1":
+    build = build / "lab"
 if os.getenv("GHOSTDRAKE_HMX_TEST") == "1":
     build = build / "int8"
 if os.getenv("GHOSTDRAKE_QUEUE_TEST") == "1":

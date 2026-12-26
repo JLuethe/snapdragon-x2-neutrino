@@ -1,0 +1,4 @@
+{"ids": [152717, 13, 68014, 371, 151451, 149879, 149876], "tuning": 3, "peak": 37.2, "parallel": false, "ttft": 7.220529493002687, "seconds": 31.598281526006758, "attempts": 3, "accepted": 3, "reused": 2}
+{"ids": [152717, 13, 68014, 371, 151451, 149879, 149876], "tuning": 3, "peak": 43.0, "parallel": true, "ttft": 6.824127739004325, "seconds": 18.591836628998863, "attempts": 3, "accepted": 3, "reused": 2}
+{"ids": [152717, 13, 68014, 371, 151451, 149879, 149876], "tuning": 3, "peak": 49.2, "parallel": true, "ttft": 6.837792555001215, "seconds": 18.618305537995184, "attempts": 3, "accepted": 3, "reused": 2}
+{"ids": [152717, 13, 68014, 371, 151451, 149879, 149876], "tuning": 3, "peak": 50.0, "parallel": false, "ttft": 6.820401777004008, "seconds": 20.830664014007198, "attempts": 3, "accepted": 3, "reused": 2}

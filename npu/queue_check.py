@@ -1,5 +1,6 @@
 """Run exact parity checks before interpreting serialized queue timings."""
 
+import argparse
 import json
 
 import numpy as np
@@ -8,7 +9,10 @@ from run import HTP, Ghost, Layout
 from session_htp import lib
 
 
-def run():
+def run(vendor=False):
+    start, stop = (
+        (lib.start_queue, lib.stop_queue) if vendor else (lib.start_mail, lib.stop_mail)
+    )
     ref = np.load(root / "reference.npz")
     layout = Layout(128, "fp32", False)
     with HTP(layout.mib) as session:
@@ -18,7 +22,7 @@ def run():
         ids, direct, baseline = model.generate(prompt, 3)
         if ids != expected:
             raise RuntimeError("direct reference mismatch")
-        rc = lib.start_queue()
+        rc = start()
         if rc:
             raise RuntimeError(f"queue startup failed {rc:#x}")
         try:
@@ -27,11 +31,22 @@ def run():
             if ids != expected:
                 raise RuntimeError("queue reference mismatch")
         finally:
-            closed = lib.stop_queue()
+            closed = stop()
         if closed:
             raise RuntimeError(f"queue shutdown failed {closed:#x}")
-        print(json.dumps({"ids": ids, "direct": direct, "queued": queued}))
+        print(
+            json.dumps(
+                {
+                    "transport": "dspqueue" if vendor else "mailbox",
+                    "ids": ids,
+                    "direct": direct,
+                    "queued": queued,
+                }
+            )
+        )
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--vendor", action="store_true")
+    run(parser.parse_args().vendor)

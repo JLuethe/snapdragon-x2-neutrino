@@ -148,7 +148,9 @@ class Ghost:
             if not 8 <= len(experts) <= 128 or min(experts) < 0 or max(experts) >= 128:
                 raise RuntimeError("invalid routes")
             at = 96 * M
-            if i not in self.packed:
+            if getattr(self, "adaptive", None) is not None:
+                self.adaptive.fill(self, i, experts)
+            elif i not in self.packed:
                 self.routes.update((i, e) for e in experts)
                 for kind in ["gu", "dn"]:
                     for e in experts:
@@ -160,7 +162,15 @@ class Ghost:
                         at = self.send(at, data)
             probe = getattr(self, "state_probe", None)
             chained = probe is None and v < 47 and visits[v + 1] in self.dense
-            self.call(18 if chained else 6, at - 96 * M)
+            cache = getattr(self, "adaptive", None)
+            if chained and cache is not None and cache.executor is not None:
+                future = cache.executor.submit(cache.prefetch, self, visits[v + 1], i)
+                try:
+                    self.call(18, 0)
+                finally:
+                    future.result()
+            else:
+                self.call(18 if chained else 6, at - 96 * M)
             if probe is not None:
                 self.ctl[1] = v
                 self.call(29, 0)
