@@ -57,3 +57,61 @@ An archive probe runs through 8K with balanced KV. A garden probe uses paged INT
 After the runner writes a successful parity exit code, `./htp precision /tmp/ghostdrake-validation 'The capital of France is' -n 7` checks that the lab DSP binary matches the recorded hash, all 100 prompts were tested with the same flags and at least 98 first predictions matched Python. It requires the measured 128-position FP32 configuration. An unfinished, stale or unsuccessful sweep leaves this command disabled. Ordinary `./htp` is unchanged.
 
 Agreement measures reproducibility with a specific quantized reference. In case 53, the reference favored “white” as a color of lemons, and the CPU favored a space. A higher first-token agreement rate by itself cannot establish factual correctness.
+
+## Task status
+
+As of 2026-12-25 18:35 Pacific, 21 of 37 tasks were complete and 16 remained open. The NPU matched Python on 40 of 41 prompts processed. The CPU rerun had processed 48 of 1,319 GSM8K questions. The 12 original misses ran first, so this partial sample cannot estimate the final agreement rate.
+
+A check marks the stated task complete within the measured scope. Experimental code still awaiting hardware validation stays open. See [measurements](../results/corrected-x2.md) and [the validation sequence](phase35.sh).
+
+### Phase 35 — Numerical recovery
+
+- [x] 334. Investigated all 12 original disagreements. The combined precision path recovered 11. Case 53 still differed.
+- [ ] 335. Located the first measured difference in all 12 at the visit-zero MLP convolution input. The exact arithmetic operation responsible remains unresolved.
+- [x] 336. Compared FP16 and FP32 attention projection accumulation on three prompts.
+- [x] 337. Compared expert sets across all 3,504 visits in the failed subset. Exact matches rose from 1,988 to 3,087.
+- [x] 338. Compared convolution samples and loop messages against the reference on all 12 misses. See [per-state errors](../results/v81-misses.jsonl).
+- [ ] 339. Running the 100-prompt agreement test. The precision launcher requires at least 98 matches.
+- [ ] 340. Running the five-suite CPU quality evaluation, starting with GSM8K.
+
+### Phase 36 — INT8 HMX
+
+- [x] 341. Packed 146 matrices into a separate 885,620,736-byte file.
+- [x] 342. Implemented signed activation quantization.
+- [x] 343. Implemented per-channel scaling.
+- [ ] 344. Gate and up projections run on INT8 HMX. The combined expert path was slower than HVX.
+- [ ] 345. Down projections run on INT8 HMX. A speedup remains unproven.
+- [ ] 346. Attention projection trial took 13.54 seconds to first prediction versus 6.72 seconds for baseline.
+- [ ] 347. The first two vocabulary tiers ran on INT8 HMX in a 7.47-second trial. Other tiers retain their existing paths.
+- [x] 348. Converted accumulator outputs to signed INT32 partial sums on Hexagon.
+- [x] 349. Benchmarked HMX against HVX. The HMX expert trial took 32.74 seconds versus 6.72 seconds for baseline.
+- [x] 350. Retained the faster validated HVX expert implementation. HMX experiments remain opt-in.
+
+### Phase 37 — Memory and transport
+
+- [ ] 351. The replacement mailbox matched direct FastRPC logits and all three tokens. Vendor DSPQueue startup remains broken.
+- [x] 352. Implemented and exercised double-buffered DMA.
+- [x] 353. Tested rotation across three DMA buffers with one outstanding transfer per worker. No isolated gain over two buffers established.
+- [x] 354. Tested adaptive packed residency with 386 slots.
+- [x] 355. Predicted reuse from the previous selection at each physical layer.
+- [x] 356. Ran the mailbox sequence through a single persistent FastRPC invocation.
+- [x] 357. Overlapped predicted expert copies with chained expert and attention work.
+- [x] 358. Averaged 214.5 MB of staged expert weights per decode step across six steps. Peak was 293.0 MB. Sustained traffic remains unverified.
+
+### Phase 38 — Speculative decoding
+
+- [x] 359. CPU drafting with NPU verification matched all seven expected tokens in four short trials.
+- [ ] 360. Draft activation reuse implemented in the lab build. Hardware verification queued.
+- [x] 361. Tested batched two-child tree verification on the five-token reference. The lab build awaits retesting.
+- [ ] 362. Combined rollback and draft-state updates in the lab build. Hardware verification queued.
+- [x] 363. Tested adaptive draft depth in the earlier 72-case sweep. Ordinary decoding won overall.
+- [ ] 364. Queued the sustained 64-token comparison across four strategies.
+
+### Phase 39 — Ghostdrake-KV
+
+- [ ] 365. Lighthouse passed at 8K. Archive and garden prompts are queued.
+- [ ] 366. Queued the 16K garden checkpoint.
+- [ ] 367. Queued the 32K garden checkpoint.
+- [ ] 368. Queued the 64K garden checkpoint.
+- [ ] 369. Queued the 131,072-position garden checkpoint. These four checkpoints share one paged INT4 sequence.
+- [x] 370. Checked [Fermion’s release status](https://www.fermionresearch.com/models/neutrino-2/). Standalone source is still pending. Integration and comparison remain blocked.

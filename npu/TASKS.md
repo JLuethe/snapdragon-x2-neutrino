@@ -1,6 +1,6 @@
 # Ghostdrake Hexagon work log
 
-This log records earlier milestones. See [tasks 184–303](ROADMAP.md) for the latest implementation status.
+This log records earlier milestones. See [tasks 184–303](ROADMAP.md) and [tasks 334–370](PHASE35.md#task-status) for later work.
 
 Tasks 68–96 follow the proposed NPU roadmap. I added 97–107 for validation, tooling and reproducibility. The checks below describe the X2 prototype. They do not imply production readiness or an accuracy guarantee.
 
