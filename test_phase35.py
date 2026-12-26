@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from npu.adaptive import LOCAL, SLOT, Policy
 from npu.int8_pack import pack_rows, packed_size, sections
 from npu.phase_report import cache_summary, progress, rows
 from npu.retrieval import PROBES, checkpoints
+from npu.selection import validated_precision
 from trace_report import first_change
 from visit_probe import WIDTH
 
@@ -44,6 +46,43 @@ class TestPhase35(unittest.TestCase):
         self.assertTrue(all(p.entries[k] == v for k, v in live.items()))
         self.assertEqual(len(set(p.entries.values())), 128)
         self.assertTrue(all(hit for _, _, hit in p.route(3, range(4))))
+
+    def test_precision_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            binary = folder / "test.so"
+            binary.write_bytes(b"trial")
+            digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+            (folder / "builds").write_text(
+                f"{digest}  npu/build/lab/libghosthtp_skel.so\n"
+            )
+            (folder / "status").write_text("time parity 0\n")
+            log = folder / "parity.jsonl"
+            data = [
+                {
+                    "case": i,
+                    "seconds": 1,
+                    "flags": 3,
+                    "dma": False,
+                    "npu_python": {"top1_match": i < 98, "rmse": 0.1},
+                }
+                for i in range(100)
+            ]
+
+            def save():
+                log.write_text("".join(json.dumps(r) + "\n" for r in data))
+
+            save()
+            self.assertEqual(validated_precision(folder, binary), 3)
+            data[0]["npu_python"]["top1_match"] = False
+            save()
+            with self.assertRaises(ValueError):
+                validated_precision(folder, binary)
+            data[0]["npu_python"]["top1_match"] = True
+            save()
+            binary.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                validated_precision(folder, binary)
 
     def test_packed_cache_evidence(self):
         directory = Path(__file__).parent / "results"

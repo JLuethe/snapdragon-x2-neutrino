@@ -51,3 +51,9 @@ The packed cache test places expert pairs in bounded slots. The host predicts fr
 The sustained test uses independent runtime instances for ordinary generation, fixed depth two, adaptive drafting and two-child verification. A speedup requires identical generated tokens. The lab runtime shares packed activations across compatible draft projections, combines embedding with first-layer routing when resident, and combines rollback with draft-state updates when another proposal is needed.
 
 An archive probe runs through 8K with balanced KV. A garden probe uses paged INT4 through 131,072 positions. They have different expected answers. Each length is a separate retrieval check within the same sequence, with the earlier question rolled back. A completed prefill or a passing cache-kernel test alone cannot establish retrieval quality. Allow multiple days for the full sweep.
+
+## Use the precision result locally
+
+After the runner writes a successful parity exit code, `./htp precision /tmp/ghostdrake-validation 'The capital of France is' -n 7` checks that the lab DSP binary matches the recorded hash, all 100 prompts were tested with the same flags and at least 98 first predictions matched Python. It requires the measured 128-position FP32 configuration. An unfinished, stale or unsuccessful sweep leaves this command disabled. Ordinary `./htp` is unchanged.
+
+Agreement measures reproducibility with a specific quantized reference. In case 53, the reference favored “white” as a color of lemons, and the CPU favored a space. A higher first-token agreement rate by itself cannot establish factual correctness.

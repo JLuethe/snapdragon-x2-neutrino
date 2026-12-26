@@ -4,6 +4,11 @@ cd "$(dirname "$0")"
 root=${GHOSTDRAKE_HOME:-$HOME/local-ai/neutrino-x2}
 py="$root/venv/bin/python"
 case "${1:-}" in
+  precision)
+    shift
+    validation=${1:?precision requires a validation directory}
+    shift
+    GHOSTDRAKE_LAB=1 exec "$py" npu/run.py --precision-results "$validation" --kv fp32 --context 128 --resident 2100 "$@" ;;
   build) exec ./npu/build.sh ;;
   queue-build) exec ./npu/build.sh queue ;;
   queue-check) shift; GHOSTDRAKE_QUEUE_TEST=1 exec "$py" npu/queue_check.py "$@" ;;

@@ -345,7 +345,35 @@ if __name__ == "__main__":
     ap.add_argument(
         "--tuning-results", help="Select from a verified ./htp tune --wide JSONL"
     )
+    ap.add_argument("--precision-results", help="Apply a validated lab precision run")
     args = ap.parse_args()
+    precision = 0
+    if args.precision_results:
+        from selection import validated_precision
+        from session_htp import build
+
+        if (
+            build.name != "lab"
+            or args.hmx_experts
+            or args.dma
+            or args.draft
+            or args.tuning_results
+            or args.paged
+            or args.kv != "fp32"
+            or args.global_kv
+            or args.recent_fp16
+            or args.context != 128
+            or args.resident != 2100
+        ):
+            ap.error(
+                "use ./htp precision DIR with the measured FP32 cache configuration"
+            )
+        try:
+            precision = validated_precision(
+                args.precision_results, build / "libghosthtp_skel.so"
+            )
+        except (OSError, ValueError, TypeError, KeyError) as e:
+            ap.error(str(e))
     flags = 0
     if args.tuning_results:
         from selection import build_id, select_flags
@@ -371,11 +399,15 @@ if __name__ == "__main__":
         ap.error(str(e))
     with HTP(layout.mib) as s:
         m = Ghost(s, args.hmx_experts, layout, args.resident, args.dma)
+        if precision:
+            m.ctl[1] = precision
+            m.call(31, 0)
         if flags:
             m.ctl[1] = flags
             m.call(28, 0)
         ids = m.tok.encode(args.prompt, add_special_tokens=False).ids
         out, stats, _ = m.generate(ids, args.n, args.draft, args.verbose)
         stats["tuning"] = flags
+        stats["precision"] = precision
         print(m.tok.decode(out, skip_special_tokens=True))
         print(json.dumps(stats), file=sys.stderr)

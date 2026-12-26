@@ -61,3 +61,49 @@ def select_strategy(rows):
         raise ValueError("unverified baseline")
     pick = rank_depths(rows)[0]["depth"]
     return (16, True) if pick == -1 else (pick, False)
+
+
+def validated_precision(folder, binary):
+    """Only use the measured arithmetic after a complete same-build sweep."""
+    import json
+
+    folder = Path(folder)
+    builds = {
+        path: digest
+        for digest, path in (
+            line.split() for line in (folder / "builds").read_text().splitlines()
+        )
+    }
+    if (
+        builds.get("npu/build/lab/libghosthtp_skel.so")
+        != sha256(Path(binary).read_bytes()).hexdigest()
+    ):
+        raise ValueError("lab DSP build changed since precision validation")
+    status = [
+        row
+        for row in (folder / "status").read_text().splitlines()
+        if row.split()[1:2] == ["parity"]
+    ]
+    if len(status) != 1 or status[0].split()[2:] != ["0"]:
+        raise ValueError("precision sweep unfinished or failed")
+    rows = list(map(json.loads, (folder / "parity.jsonl").read_text().splitlines()))
+    if sorted(r["case"] for r in rows) != list(range(100)):
+        raise ValueError("expected one comparison per prompt")
+    for row in rows:
+        if (
+            row["flags"] != 3
+            or row["dma"] is not False
+            or not isfinite(row["seconds"])
+            or row["seconds"] <= 0
+        ):
+            raise ValueError("mixed or invalid precision workload")
+        comparison = row["npu_python"]
+        if (
+            type(comparison["top1_match"]) is not bool
+            or not isfinite(comparison["rmse"])
+            or comparison["rmse"] < 0
+        ):
+            raise ValueError("invalid comparison")
+    if sum(r["npu_python"]["top1_match"] for r in rows) < 98:
+        raise ValueError("precision path missed the 98/100 gate")
+    return 3
